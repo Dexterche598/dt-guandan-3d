@@ -61,6 +61,11 @@ export function optics(renderer, world, lens, small) {
   }
   return {
     refresh,
+    dispose() {
+      target.dispose();
+      screen.children[0].geometry.dispose();
+      material.dispose();
+    },
     setQuality(quality) {
       const samples =
         small || quality === 0

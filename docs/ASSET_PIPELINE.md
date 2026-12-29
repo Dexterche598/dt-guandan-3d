@@ -1,6 +1,19 @@
 # 从 Blender 到牌局
 
-运行游戏无需 Blender。本轮实测 Blender 5.2.6 LTS，自带 bpy、NumPy 和 glTF 导入导出。检查到机器上的 MCP 插件和客户端环境，当前会话未注册对应工具，本机 9876 拒绝连接。未改用户插件设置，使用独立后台进程。
+运行游戏无需 Blender。本轮使用 Blender 5.2.6 LTS 的独立后台进程，未修改用户打开的场景或插件设置。
+
+## 双副牌盒
+
+源文件 assets/case.blend，导出 web/art/case.glb。[边桌近景](phase4/side.png)展示成品。原创 Pine lacquer、Satin gilt、Ebony 三种 Principled 材质和贝塞尔黑桃。模型按米保存，CaseFoot 是底面中心。含扣件宽深高约 148 × 108.17 × 31.79 mm，3,388 三角面，212,624 字节。运行时按 0.7 米每场景单位装配，桌面接触阴影由 Three.js 提供。
+
+修改保存后使用下列命令，脚本只合并内存中的导出副本，生成双 UV，导出后在空场景中导入检查。只有创建不存在的源文件时才加 `-- --new`。
+
+```powershell
+& $env:BLENDER_EXE -b --factory-startup --python-exit-code 1 -P scripts/case.py | Out-Host
+node --test test/furniture.test.js
+```
+
+环境贴图为 256 × 128 的程序化近似，按天花、壁灯与右窗分布给金属和皮革添加反射。整屋尚有运行时生成的墙体、动态牌架与重复实例，当前各组件的第二套 UV 会跨对象重叠。整屋静态光照图需要先区分固定与可移动对象，再统一打包固定物件，避免把牌架或活动纸牌的阴影烘入桌布。
 
 ## 两个入口
 

@@ -10,6 +10,29 @@ import { prepareSalon, walnut } from "../web/furniture.js";
 const bytes = readFileSync(new URL("../web" + walnut.url, import.meta.url));
 const glb = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
 
+test("two-deck case sits on its base, with three batches and dual UVs", async () => {
+  const file = readFileSync(new URL("../web" + walnut.case, import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    "",
+  );
+  const anchor = scene.getObjectByName("CaseFoot");
+  assert.equal(anchor.userData.capacity, 2);
+  const bounds = new Box3().setFromObject(anchor);
+  assert.ok(Math.abs(bounds.min.y) < 1e-5);
+  assert.ok(Math.abs(bounds.max.x - bounds.min.x - 0.148) < 1e-5);
+  let draws = 0,
+    triangles = 0;
+  anchor.traverse((o) => {
+    if (!o.isMesh) return;
+    draws++;
+    assert.ok(o.geometry.attributes.uv1);
+    triangles += o.geometry.index.count / 3;
+  });
+  assert.equal(draws, 3);
+  assert.ok(triangles < 4000);
+});
+
 test("GLB is self-contained with metric anchors, dual UVs and PBR surfaces", () => {
   assert.equal(typeof GLTFLoader, "function");
   assert.equal(bytes.toString("ascii", 0, 4), "glTF");

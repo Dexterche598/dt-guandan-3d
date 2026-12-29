@@ -27,7 +27,7 @@ const { chromium } = require("playwright");
         });
     };
     await page.goto(base);
-    await page.waitForSelector('#table[data-salon="ready"]');
+    await page.waitForSelector('#table[data-salon="ready"][data-case="ready"]');
     await page.waitForTimeout(700);
     await snap("lobby");
     const prefs = await page.evaluate(() => localStorage.dtPrefs);
@@ -60,6 +60,14 @@ const { chromium } = require("playwright");
       const rect = await button.boundingBox();
       assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= 320);
     }
+    await page.click("#backHome");
+    await page.route("**/case.glb", (r) => r.fulfill({ body: "missing case" }));
+    await page.reload();
+    await page.waitForSelector(
+      '#table[data-salon="ready"][data-case="fallback"]',
+    );
+    await page.click("#visit");
+    await page.click('[data-view="side"]');
     await page.click("#backHome");
     await page.route("**/salon.glb", (r) =>
       r.fulfill({ body: "missing geometry" }),

@@ -6,7 +6,8 @@
     "start": "node src/local.js",
     "test": "node --test test/*.test.js",
     "dev": "wrangler dev",
-    "check": "tsc --noEmit && node scripts/sync-rules.js --check",
+    "check": "tsc --noEmit && node scripts/sync-rules.js --check && node scripts/sync-rules.js --scene --check",
+    "sync-scene": "node scripts/sync-rules.js --scene",
     "sync-rules": "node scripts/sync-rules.js"
   },
   "dependencies": {

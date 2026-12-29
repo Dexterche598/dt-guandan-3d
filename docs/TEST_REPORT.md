@@ -1,3 +1,49 @@
+# 本机验收 · Phase 3 与 Phase 4 首轮 · 2026-12-30 早晨
+
+基线 e221b14。Windows、Node 24.22.3、pnpm 11.25.0、Blender 5.2.6、无头 Edge，使用本机内存数据库。阶段前和 Phase 3 的 pnpm run check、27 项测试均通过。Phase 4 最后一次检查和 32/32 测试通过。新增主客视图隐私边界、牌盒读取、异步挂载冲突、异常重试与共享资源释放。11–27 张时对手和观众投影不变，10 张恢复准确计数。两次 Wrangler dry-run 分别读取 49 和 52 个文件，Worker 均为 28.43 KiB，gzip 8.44 KiB。未发布。
+
+### 固定手牌及动画
+
+Playwright 在测试页插入逐帧探针，记录实体位置、翻转、运动状态和示意牌背，正常客户端没有该探针。下表时间为有手牌的首个渲染帧至采样末帧间隔，受截图和负载影响。手牌与桌面使用不同坐标系。前后截图采自运行中的动画，截帧时刻不完全一致。
+
+| 动作 | 基线 | 新版 |
+| --- | --- | --- |
+| 发牌 | [872 ms](phase3/before/deal.png)，第 14、15 张均在 211 ms 起飞 | [822 ms](phase3/after/deal.png)，计划起点 0–416 ms，每张相隔 16 ms |
+| 选中、取消 | 195、189 ms | 167、155 ms |
+| 理牌 | [194 ms](phase3/before/sort.png) | [283 ms](phase3/after/sort.png)，25 张移动，0 张重新翻面 |
+| 出牌 | [344 ms](phase3/before/play.png) | [350 ms](phase3/after/play.png)，飞行前段不叠牌型文字 |
+| 刷新恢复 | 26 张重翻，上手同步重播 | 26 张直接到位，0 个移动对象 |
+| 断线后收到不同版本 | 未单测 | 0 个移动对象，三家共 9 张示意牌背 |
+| 关闭动画后选牌 | 0 个移动对象 | 0 个移动对象 |
+
+[前测 JSON](phase3/before/motion.json) · [后测 JSON](phase3/after/motion.json)。固定手牌由测试模拟 WebSocket 投影。下方实战、结算与布局使用 Node 房间。
+
+### 真实操作和故障
+
+- test/switch.cjs 依次挂起主桌、家具、牌盒响应，卸载再放行，旧画布没有更新。重进后每次只有一个画布和一个预览键盘监听。真实机器人房连续切换四次，27 个实体和已选牌一致，未记录控制台错误。[兼容](phase4/flat.png) · [三维](phase4/live.png)。
+- test/salon.cjs 覆盖四机位、拖动、缩放、返回、320 和 390 宽度。牌盒损坏仍能查看边桌，家具损坏仍能在胡桃木桌上开局。[旧边桌](phase2/side.png) · [新边桌](phase4/side.png) · [全景](phase4/room.png)。
+- test/spatial.cjs 在正常和损坏主桌两条路径各验证下方八种尺寸，14+13 双排逐张命中，共 432 次。余牌 20、16、10、5、1、27 时验证首张，还检查画质切换、镜头边界和 WebGL 恢复。[固定牌局](phase4/four.png) · [低位](phase4/low.png) · [高位](phase4/high.png) · [主桌回退](phase4/fallback.png)。
+- test/layout.cjs 十种尺寸无控件遮挡、牌角隐藏或导航溢出，含触摸滑选、过牌、聊天、设置。[390 竖屏](phase4/w390.png)。test/browser.cjs 四人加观战、刷新及出牌通过。test/encore.cjs 混合视图开局通过。test/bots.cjs 普通难度打到[结算](phase4/settlement.png)再进入下一副。结算与视图切换截图是不同房间。
+
+### 1080p 性能
+
+按下方 Phase 1 采样方法，RTX 5070 Ti Laptop GPU，中档拖动 60 帧。基线 5.56 ms、124 次绘制、452,080 三角面。加入牌盒及接触阴影后平均间隔 5.92 ms，峰值 128 次绘制、455,470 三角面。主桌损坏时 5.84 ms、100 次绘制、349,078 三角面。三份 GLB 请求分别为 42.4、91.7、4.0 ms。测试期间有其他回归进程，不能将时间差归因于单一改动，也未测长时 GPU 占用。
+
+### 本地复测
+
+```powershell
+node -e "import('./src/local.js').then(({server})=>server(':memory:').listen(18831,'127.0.0.1'))"
+# 另开终端
+$env:NODE_PATH="$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules"
+$env:DT_URL="http://127.0.0.1:18831"
+$env:DT_SHOTS="dist/retest-motion"
+node test/motion.cjs
+$env:DT_SHOTS="dist/retest-switch"
+node test/switch.cjs
+```
+
+其他脚本见文末。每个脚本使用独立截图目录，避免覆盖同名图片。
+
 # 本机验收 · Phase 2 · 2026-12-30
 
 本轮实现 8acaa62。环境沿用下方 Phase 1 的 Windows、Blender 5.2.6 与无头 Edge，游戏服务在 127.0.0.1:18790。使用本机 WebSocket 和临时测试房间。没有部署。

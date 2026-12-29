@@ -39,7 +39,7 @@ export function roomTour(refresh) {
     visit.focus();
   };
   for (const button of views) button.onclick = () => show(button.dataset.view);
-  document.addEventListener("keydown", (e) => {
+  function onKey(e) {
     if (!preset) return;
     if (e.key === "Escape") exit.click();
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -47,7 +47,8 @@ export function roomTour(refresh) {
       yaw = clamp(yaw + (e.key === "ArrowLeft" ? -0.07 : 0.07), -0.36, 0.36);
       redraw();
     }
-  });
+  }
+  document.addEventListener("keydown", onKey);
   tour.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || e.target.closest("button")) return;
     e.preventDefault();
@@ -77,6 +78,20 @@ export function roomTour(refresh) {
     redraw();
   };
   return {
+    dispose() {
+      if (drag && tour.hasPointerCapture(drag.id))
+        tour.releasePointerCapture(drag.id);
+      document.removeEventListener("keydown", onKey);
+      visit.onclick = exit.onclick = null;
+      for (const button of views) button.onclick = null;
+      tour.onpointerdown =
+        tour.onpointermove =
+        tour.onlostpointercapture =
+        tour.onwheel =
+          null;
+      visit.hidden = tour.hidden = true;
+      home.classList.remove("touring");
+    },
     get active() {
       return !!preset;
     },

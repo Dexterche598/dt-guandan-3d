@@ -9,6 +9,7 @@ import {
 } from "./kit.js";
 import { hints } from "./hints.js";
 import { arrange } from "./strategy.js";
+import { sceneHost } from "./scene.js";
 import { rank, ranks, shapes } from "./rules.js";
 const $ = (id) => document.getElementById(id),
   panel = $("panel"),
@@ -40,6 +41,7 @@ const pref = {
   distance: 184,
   lens: 45,
   quality: 1,
+  spatial: true,
   seconds: 30,
   rows: "auto",
   smart: false,
@@ -53,19 +55,28 @@ document
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 
-let table, loading;
+let table;
+const scenes = sceneHost(
+  async () => {
+    const { createTable } = await import("./table.js");
+    return () => createTable(room, pref, layout);
+  },
+  (next) => {
+    table = next;
+    layout();
+  },
+  (error) => {
+    console.warn("3D unavailable", error);
+    note("无法启用 WebGL，已使用兼容牌桌");
+  },
+);
 function loadTable() {
-  if (!loading)
-    loading = import("./table.js")
-      .then(({ createTable }) => {
-        table = createTable(room, pref, layout);
-        layout();
-      })
-      .catch((e) => {
-        console.warn("3D unavailable", e);
-        note("无法启用 WebGL，已使用兼容牌桌");
-      });
+  if (pref.spatial) scenes.mount();
 }
+window.addEventListener("pagehide", () => scenes.unload());
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) loadTable();
+});
 function theme() {
   body.dataset.theme = pref.theme;
   if (room.hidden) table?.update(null);
@@ -157,6 +168,7 @@ function enter(code, watch = false) {
         return;
       }
       clearTimeout(deadline);
+      const snapshot = !connected;
       connected = true;
       busy(false);
       if (data.options) {
@@ -203,7 +215,8 @@ function enter(code, watch = false) {
       if (finishedMove || (old?.game && !active())) note("");
       const returned = old?.game?.allowed.length && !state.game?.allowed.length;
       if (finishedMove || returned || !active()) selected = [];
-      draw(old);
+      if (snapshot) table?.restore();
+      draw(snapshot ? undefined : old);
       updateChat();
     };
     socket.onclose = (e) => {
@@ -650,12 +663,14 @@ const cameraOptions = [
 ];
 function adjust(name, value) {
   const [, , lo, hi] = cameraOptions.find((o) => o[0] === name);
-  pref[name] = Math.max(lo, Math.min(hi, Math.round(value)));
+  pref[name] = Math.max(lo, Math.min(hi, Math.round(value * 10) / 10));
 }
 room.onwheel = (e) => {
   if (!table?.enabled || panel.open) return;
   e.preventDefault();
-  adjust("distance", pref.distance + Math.sign(e.deltaY) * 5);
+  const pixels =
+    e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  adjust("distance", pref.distance + Math.max(-6, Math.min(6, pixels / 20)));
   localStorage[prefKey] = JSON.stringify(pref);
   table.update(state);
 };
@@ -868,6 +883,10 @@ function openPanel(type) {
         [true, "开启"],
         [false, "关闭"],
       ]) +
+      select("spatial", "牌桌视图", [
+        [true, "三维牌室"],
+        [false, "兼容牌桌"],
+      ]) +
       select("quality", "三维画质", [
         [0, "低"],
         [1, "中"],
@@ -878,7 +897,7 @@ function openPanel(type) {
           ([id, label, min, max, unit]) =>
             '<label class="lens">' +
             label +
-            '<input type="range" min="' +
+            '<input type="range" step="0.1" min="' +
             min +
             '" max="' +
             max +
@@ -970,11 +989,16 @@ document.onchange = (e) => {
     f = el.dataset.pref;
   if (f) {
     pref[f] =
-      f === "motion"
+      f === "motion" || f === "spatial"
         ? el.value === "true"
         : f === "rows"
           ? el.value
           : Number(el.value);
+    if (f === "spatial") {
+      orbit = drag = null;
+      if (pref.spatial) loadTable();
+      else scenes.unload();
+    }
     theme();
     if (state) {
       layout();
@@ -1084,7 +1108,7 @@ document.onclick = async (e) => {
   else if (["pass", "ready", "leave"].includes(t)) send(t);
 };
 function effects(old, flight, origin) {
-  if (!pref.motion) return;
+  if (!old || !pref.motion) return;
   const prev = old?.game,
     g = state.game;
   if (!g) return;

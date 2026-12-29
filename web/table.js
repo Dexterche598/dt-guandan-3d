@@ -4,6 +4,7 @@ import { optics } from "./optics.js";
 import { club } from "./club.js";
 import { loadFurniture } from "./furniture.js";
 import { roomTour } from "./tour.js";
+import { release } from "./release.js";
 
 const radians = T.MathUtils.degToRad;
 const V = T.Vector3,
@@ -63,7 +64,12 @@ export function createTable(room, pref, relayout) {
   const background = optics(renderer, world, camera, small);
   let viewKey = "",
     quality;
-  let furniture;
+  let furniture,
+    disposed = false;
+  const events = new AbortController();
+  let restore = false,
+    instant = false,
+    start = 0;
   const interior = club(
     world,
     () => {
@@ -78,6 +84,7 @@ export function createTable(room, pref, relayout) {
   canvas.dataset.salon = "loading";
   loadFurniture().then(
     (asset) => {
+      if (disposed) return release(asset.root, ...asset.racks);
       interior.install(asset);
       furniture = asset;
       viewKey = "";
@@ -86,37 +93,64 @@ export function createTable(room, pref, relayout) {
       asset
         .loadSalon()
         .then((salon) => {
+          if (disposed) return release(salon.chair, salon.lamp, salon.coffee);
           interior.installSalon(asset, salon);
+          canvas.dataset.case = "loading";
+          asset
+            .loadCase()
+            .then((box) => {
+              if (disposed) return release(box);
+              interior.installCase(box);
+              canvas.dataset.case = "ready";
+            })
+            .catch((error) => {
+              if (disposed) return;
+              canvas.dataset.case = "fallback";
+              console.warn("Optional card case unavailable", error);
+            });
           canvas.dataset.salon = "ready";
           tour.enable(enabled);
           update(current);
         })
         .catch(async (error) => {
+          if (disposed) return;
           await interior.optimizeFallback(true);
+          if (disposed) return;
           canvas.dataset.salon = "fallback";
           console.warn("Using procedural seating", error);
         });
     },
     async (error) => {
+      if (disposed) return;
       await interior.optimizeFallback(false);
+      if (disposed) return;
       canvas.dataset.furniture = "fallback";
       canvas.dataset.salon = "fallback";
       console.warn("Using procedural table", error);
     },
   );
-  canvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    enabled = false;
-    tour.enable(false);
-    document.body.classList.remove("spatial");
-    relayout();
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    enabled = true;
-    tour.enable(canvas.dataset.salon === "ready");
-    background.refresh();
-    relayout();
-  });
+  canvas.addEventListener(
+    "webglcontextlost",
+    (e) => {
+      e.preventDefault();
+      enabled = false;
+      tour.enable(false);
+      document.body.classList.remove("spatial");
+      relayout();
+    },
+    { signal: events.signal },
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      enabled = true;
+      restore = true;
+      tour.enable(canvas.dataset.salon === "ready");
+      background.refresh();
+      relayout();
+    },
+    { signal: events.signal },
+  );
   function invalidate() {
     if (!frame && enabled) frame = requestAnimationFrame(render);
   }
@@ -124,19 +158,24 @@ export function createTable(room, pref, relayout) {
     frame = 0;
     if (!enabled) return;
     if (measure) renderer.info.reset();
+    let flying = false;
     for (const [id, a] of actors) {
       const { mesh, from, to, begin, duration, flip, exit, arc } = a;
       if (a.resting) continue;
       if (mesh.parent === world) background.refresh();
       const t = duration ? clamp((now - begin) / duration, 0, 1) : 1;
+      if (!exit && id.startsWith("last") && t < 0.65) flying = true;
       if (exit && t === 1) {
         mesh.removeFromParent();
         actors.delete(id);
         continue;
       }
-      const u = 1 - (1 - t) ** 3;
+      const u = flip ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3;
+      mesh.visible = !flip || now >= begin || !duration;
       mesh.position.lerpVectors(from.pos, to.pos, u);
-      mesh.position.y += arc * Math.sin(pi * t);
+      const lift = 16 * t * t * (1 - t) ** 2;
+      mesh.position.y += arc * lift;
+      if (a.bridge) mesh.position.z += a.bridge * lift;
       mesh.quaternion.slerpQuaternions(from.q, to.q, u);
       if (flip) mesh.rotateY(pi * (1 - u));
       mesh.scale.setScalar(T.MathUtils.lerp(from.size, to.size, u));
@@ -144,11 +183,12 @@ export function createTable(room, pref, relayout) {
         const spring = duration ? Math.sin(Math.PI * t) * (1 - t) : 0;
         mesh.morphTargetInfluences[0] =
           T.MathUtils.lerp(from.flex, to.flex, u) +
-          spring * (flip ? 0.85 : 0.21);
+          spring * (flip ? 0.72 : 0.21);
       }
       if (t < 1) invalidate();
       else a.resting = true;
     }
+    room.classList.toggle("flying", flying);
     background.draw(tour.active);
     if (fan.children.length) {
       renderer.clearDepth();
@@ -274,6 +314,7 @@ export function createTable(room, pref, relayout) {
     arc = 0,
     flip = false,
     delay = 0,
+    bridge = 0,
   ) {
     let a = actors.get(id);
     if (!a) {
@@ -291,15 +332,16 @@ export function createTable(room, pref, relayout) {
       a.to.q.equals(to.q) &&
       a.to.size === to.size &&
       a.to.flex === to.flex &&
-      (pref.motion || a.resting)
+      (!instant || a.resting)
     )
       return;
     Object.assign(a, {
       resting: false,
       from: pose(mesh),
       to,
-      begin: performance.now() + delay,
-      duration: pref.motion ? duration : 0,
+      begin: start + delay,
+      duration: instant ? 0 : duration,
+      bridge,
       arc,
       flip,
       exit: false,
@@ -357,7 +399,8 @@ export function createTable(room, pref, relayout) {
       new V(-0.37, 0.54, 0).applyQuaternion(q).multiplyScalar(size),
     );
     const to = { pos, q, size };
-    target(id, mesh, to, origin || to, origin ? 340 : 0, origin ? 0.145 : 0);
+    const launch = origin && !actors.has(id);
+    target(id, mesh, to, origin || to, launch ? 340 : 0, launch ? 0.115 : 0);
   }
 
   function preview() {
@@ -393,6 +436,12 @@ export function createTable(room, pref, relayout) {
     }
   }
   function update(state) {
+    // Only a witnessed transition from the waiting table is a new deal.
+    const dealing =
+      current && !(current.game?.turn >= 0) && state?.game?.turn >= 0;
+    instant = !pref.motion || restore || (!current && !!state);
+    restore = false;
+    start = performance.now();
     current = state;
     if (!enabled) return;
     document.body.classList.add("spatial");
@@ -497,16 +546,27 @@ export function createTable(room, pref, relayout) {
           const offset = i - (n - 1) / 2;
           const p =
             seats[(g.last.seat - Math.max(0, state.me) + 4) % 4].clone();
-          if (prev && state.me >= 0) {
-            const ndc = prev.mesh.position.clone().project(eye);
-            p.copy(tablePoint(ndc.x, ndc.y));
-            p.y = 0.16;
-          }
           const origin = {
             pos: p,
             q: new T.Quaternion().setFromEuler(new T.Euler(-0.88, yaw, 0.26)),
             size: size * 0.75,
           };
+          if (prev && g.last.seat === state.me) {
+            // Match the exposed index and its projected width in both lenses.
+            const source = prev.mesh;
+            const ndc = source.position.clone().project(eye);
+            const depth = 0.58;
+            ray.setFromCamera(ndc, camera);
+            const forward = camera.getWorldDirection(new V());
+            ray.ray.at(depth / ray.ray.direction.dot(forward), p);
+            origin.q.multiplyQuaternions(camera.quaternion, source.quaternion);
+            origin.size =
+              (((source.scale.x * f) / (f - source.position.z)) *
+                2 *
+                depth *
+                Math.tan(radians(camera.fov / 2))) /
+              h;
+          }
           tableCard(
             "last" + c,
             c,
@@ -526,6 +586,7 @@ export function createTable(room, pref, relayout) {
     const hand = !room.hidden && room.querySelector(".hand");
     if (hand && active && state.me >= 0) {
       const rows = [...hand.children];
+      let ordinal = 0;
       rows.forEach((row, k) => {
         const cards = [...row.children],
           n = cards.length,
@@ -588,7 +649,10 @@ export function createTable(room, pref, relayout) {
               slim,
               i !== n - 1,
             );
-          const fresh = !actors.has(id);
+          const previous = actors.get(id);
+          const fresh = !previous && !!dealing && !instant;
+          const travel = previous ? previous.to.pos.distanceTo(pos) / size : 0;
+          const shift = travel > 0.32 ? Math.min(1, travel / 3) : 0;
           const to = {
             pos,
             q,
@@ -610,11 +674,13 @@ export function createTable(room, pref, relayout) {
             mesh,
             to,
             origin,
-            fresh ? 465 : 190,
-            fresh ? h * 0.105 : 0,
+            fresh ? 408 : previous ? 158 + 120 * shift : 0,
+            fresh ? h * 0.094 : shift * size * (0.08 + 0.06 * (c % 3)),
             fresh,
-            fresh ? (i + k * cards.length) * 16 : 0,
+            fresh ? ordinal * 16 : 0,
+            shift * size * (0.1 + (c % 5) * 0.048),
           );
+          ordinal++;
           mesh.userData.button = el;
           // Mirror the exposed index with a keyboard-focusable, accessible hit target.
           Object.assign(el.style, {
@@ -631,8 +697,8 @@ export function createTable(room, pref, relayout) {
       });
     }
     for (const [id, a] of actors) {
-      if (a.used || (a.exit && !room.hidden)) continue;
-      if (!room.hidden && id.startsWith("last") && pref.motion) {
+      if (a.used || (a.exit && !room.hidden && !instant)) continue;
+      if (!room.hidden && id.startsWith("last") && !instant) {
         const to = pose(a.mesh);
         to.pos.set(-1.45, 0.03, -0.1);
         to.q.multiply(
@@ -662,7 +728,9 @@ export function createTable(room, pref, relayout) {
       new T.Vector2((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2),
       eye,
     );
-    return ray.intersectObjects(fan.children, false)[0]?.object.userData.button;
+    return ray
+      .intersectObjects(fan.children, false)
+      .find((hit) => hit.object.visible)?.object.userData.button;
   }
   function highlight(button) {
     const next = button ? +button.dataset.card : null;
@@ -672,6 +740,31 @@ export function createTable(room, pref, relayout) {
     }
   }
   return {
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      enabled = false;
+      events.abort();
+      cancelAnimationFrame(frame);
+      tour.dispose();
+      background.dispose();
+      release(world, fan, flat, ...curves, back, backPrint, ...prints.values());
+      actors.clear();
+      prints.clear();
+      world.clear();
+      fan.clear();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+      document.body.classList.remove("spatial");
+      room.classList.remove("flying");
+      room.style.removeProperty("--tools-y");
+      for (const side of room.querySelectorAll(".east,.west"))
+        side.style.removeProperty("left");
+    },
+    restore() {
+      restore = true;
+    },
     update,
     hit,
     highlight,

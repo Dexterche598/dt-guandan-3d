@@ -16,6 +16,20 @@ const send = (room, id, t, data = {}) =>
   processMessage(room, id, { v: room.v, t, ...data }, ids).draft;
 const join = (r, id) => send(r, undefined, "join", { id, name: "牌友" });
 const fill = (r) => send(r, host, "bots", { op: "fill" });
+test("11–27 cards yield identical projections for opponents and spectators", () => {
+  const room = send(fill(join(create(), host)), host, "ready");
+  const original = room.g.hands[1];
+  const view = () => [host, friend].map((id) => project(room, id, ids));
+  const reference = structuredClone(view());
+  assert.equal(reference[1].game.hand.length, 0);
+  assert.equal(reference[0].game.remaining[1], null);
+  for (let count = 26; count > 10; count--) {
+    room.g.hands[1] = original.slice(0, count);
+    assert.deepEqual(view(), reference);
+  }
+  room.g.hands[1] = original.slice(0, 10);
+  for (const value of view()) assert.equal(value.game.remaining[1], 10);
+});
 test("Room owner controls only empty or bot seats between deals", () => {
   let r = join(join(create(), host), friend);
   assert.throws(() => send(r, friend, "bots", { op: "fill" }));

@@ -58,15 +58,29 @@ export function club(scene, redraw, small) {
     return o;
   };
   scene.background = new T.Color(0x140e0a);
-  // A small studio reflection map supplies highlights for polished metal and hide.
+  // Equirectangular reflection proxy, seen from the centre of the baize.
+  // Warm ceiling, two wall lights and the mullions of the right-hand window.
   const env = painted(256, 128, (x) => {
-    x.fillStyle = "#241913";
+    const bounce = x.createLinearGradient(0, 0, 0, 128);
+    for (const [t, color] of [
+      [0, "#5c3823"],
+      [0.35, "#362317"],
+      [0.57, "#201510"],
+      [1, "#0c0908"],
+    ])
+      bounce.addColorStop(t, color);
+    x.fillStyle = bounce;
     x.fillRect(0, 0, 256, 128);
     x.fillStyle = "#ffdda6";
-    x.fillRect(32, 21, 92, 9);
-    x.fillRect(190, 35, 12, 35);
-    x.fillStyle = "#c2ddff";
-    for (let i = 0; i < 5; i++) x.fillRect(i * 7, 36, 4, 28);
+    x.fillRect(0, 0, 256, 13);
+    x.fillStyle = "#edaf68";
+    for (const u of [46, 82]) x.fillRect(u - 2, 43, 4, 7);
+    x.fillRect(24, 55, 8, 5);
+    x.fillStyle = "#adc6e8";
+    for (let i = 0; i < 5; i++) {
+      x.fillRect(86 + i * 4, 42, 3, 11);
+      x.fillRect(86 + i * 4, 54, 3, 8);
+    }
   });
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
@@ -471,6 +485,22 @@ export function club(scene, redraw, small) {
     felt,
     showPendant(visible) {
       if (pendant) pendant.visible = visible;
+    },
+    installCase(box) {
+      box.position.copy(sideTableTop);
+      box.position.x += 0.085;
+      box.position.z += 0.211;
+      box.rotation.y = -0.19;
+      scene.add(box);
+      const contact = mesh(
+        new T.PlaneGeometry(0.37, 0.27),
+        shade,
+        box.position.x,
+        box.position.y + 0.001,
+        box.position.z,
+      );
+      contact.rotation.set(-Math.PI / 2, box.rotation.y, 0, "YXZ");
+      redraw();
     },
     async optimizeFallback(tableLoaded) {
       const nodes = tableLoaded ? chairs : [...staticRoom, ...chairs, fallback];

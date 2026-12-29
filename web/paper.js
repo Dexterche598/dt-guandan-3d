@@ -86,10 +86,10 @@ export function sheet(bend) {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         t = (pos.getY(i) + 1.24) / 1.4;
-      pos.setZ(
-        i,
-        pos.getZ(i) + t * t * (0.02 - 0.24 * (x - 0.08) ** 2 - 0.04 * x),
-      );
+      // Let the free corner flex more than the short edge around the index.
+      const curl = t * t * (0.03 - 0.17 * (x - 0.08) ** 2 - 0.035 * x);
+      pos.setZ(i, pos.getZ(i) + curl);
+      pos.setX(i, x - 0.022 * t * t * x ** 3);
       pos.setY(i, pos.getY(i) - 0.024 * t * t * (x + 0.35));
     }
     curled.computeVertexNormals();
@@ -142,11 +142,12 @@ function paperStock(w, h) {
   ctx.fillStyle = "#fffdf5";
   ctx.fillRect(0, 0, w, h);
   const pixels = ctx.getImageData(0, 0, w, h);
+  let seed = 3911;
   for (let i = 0; i < pixels.data.length; i += 4) {
     const x = (i / 4) % w,
       y = Math.floor(i / 4 / w);
     const n =
-      Math.random() * 13 +
+      (((seed = Math.imul(seed, 1664525) + 1013904223) >>> 24) / 255) * 12 +
       2.6 * Math.sin(x * 2.5 + y * 0.22) +
       2 * Math.sin(y * 1.75);
     for (let k = 0; k < 3; k++) pixels.data[i + k] -= n;

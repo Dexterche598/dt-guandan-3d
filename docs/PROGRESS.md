@@ -1,5 +1,15 @@
 # 进度
 
+## 2026-12-30 早晨 · Phase 3 首轮与 Phase 4 场景管理
+
+从干净的 feature/walnut-table-glb、e221b14 开始。远端 feature/round-table-3d 仍为 c31482a。成果保存在本地工作树和暂存区。Git 缺少作者配置，自动审批拒绝使用临时占位身份，未生成新提交。未推送、未部署。
+
+- 复核 Phase 0–2，原有 27 项测试、四机位、混合牌桌与联机通过。新版本扩大到 32 项，类型检查、规则及场景同步、Wrangler 本地试构建通过。[测试与性能](TEST_REPORT.md)。
+- Phase 3 修复了第 14、15 张同时起飞及刷新后重播。实体 ID 驱动按距离调整的重排和双镜头出牌，改进牌边弯曲、纸纹、触控板缩放与拖动精度。[旧时间线](phase3/before/motion.json) · [新时间线](phase3/after/motion.json) · [发牌](phase3/after/deal.png) · [出牌](phase3/after/play.png)。
+- Phase 4 可在偏好设置随时切换[兼容牌桌](phase4/flat.png)和[三维牌室](phase4/live.png)。TypeScript 管理挂载、过期请求和卸载。主桌、家具、牌盒加载中途卸载及对局连续切换四次均通过。未安装新依赖。
+- 新增独立 Blender 牌盒，148 mm 宽，3,388 三角面。改进暖顶光和冷窗反射。[边桌](phase4/side.png) · [全景](phase4/room.png)。三份 GLB 共 21,831,356 字节。1080p 中档峰值 128 次绘制、455,470 三角面。
+- 下一轮先做 20 次交替切换的内存采样及快速反复理牌测试。在获准修改依赖与锁文件后推进 Vite 并行入口和 React、Zustand 预览控制。详见[交接](HANDOVER.md)。
+
 ## 2026-12-30 · Phase 2 首轮可玩版本
 
 当前分支 feature/walnut-table-glb，实现提交 8acaa62，截图和文档独立提交。用 git log -2 --oneline 核对最新记录。本地测试服务使用 127.0.0.1:18790，未推送或发布。

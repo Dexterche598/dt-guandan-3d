@@ -5,6 +5,7 @@ import * as T from "./three-module.js";
 export const walnut = {
   url: "/art/walnut.glb",
   salon: "/art/salon.glb",
+  case: "/art/case.glb",
   metresPerUnit: 0.7,
 };
 
@@ -152,6 +153,13 @@ export async function loadFurniture(config = walnut) {
   if (!felt?.map || !rack.isMesh) throw Error("Incomplete furniture");
   batch([scene], root, mergeGeometries);
   return {
+    loadCase: async () => {
+      const {scene} = await new GLTFLoader().loadAsync(config.case);
+      const box = scene.getObjectByName("CaseFoot");
+      if (!box?.children.length) throw Error("Missing case anchor");
+      box.scale.setScalar(unit);
+      return box;
+    },
     loadSalon: async () => {
       const { scene } = await new GLTFLoader().loadAsync(config.salon);
       return prepareSalon(scene, mergeGeometries, surfaces, unit);

@@ -1972,6 +1972,9 @@ dialog .lens span {
   margin: 0;
   overflow: hidden;
 }
+.spatial #room.flying .lastlabel {
+  opacity: 0;
+}
 .spatial #room .playzone:has(.played) {
   top: 52%;
   font-size: 0.92em;
