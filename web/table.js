@@ -1,5 +1,11 @@
 import * as T from "./three-module.js";
-import { sheet, printCard, reverse, paperMaterial } from "./paper.js";
+import {
+  sheet,
+  printCard,
+  reverse,
+  paperMaterial,
+  contactShadows,
+} from "./paper.js";
 import { optics } from "./optics.js";
 import { club } from "./club.js";
 import { loadFurniture } from "./furniture.js";
@@ -34,24 +40,28 @@ export function createTable(room, pref, relayout, lobby) {
   // shrinks hit targets. Both passes have perspective, geometry and lights.
   const fan = new T.Scene(),
     eye = new T.PerspectiveCamera(38, 1, 1, 10000);
-  const key = new T.DirectionalLight(0xfff2de, 1.52);
+  const key = new T.DirectionalLight(0xfff0d8, 2.08);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(small ? 1024 : 2048);
-  key.shadow.radius = 3.1;
+  key.shadow.radius = 5;
+  key.shadow.intensity = 0.72;
   key.shadow.bias = -0.00015;
   key.shadow.normalBias = 0.3;
-  const fill = new T.DirectionalLight(0xc5deff, 0.44);
-  fill.position.set(-1, 0.4, 0.35);
+  const fill = new T.DirectionalLight(0xc5deff, 0.82);
+  fill.position.set(-1, 0.58, 0.22);
   fan.add(
     key,
     key.target,
     fill,
-    new T.HemisphereLight(0xfff8ea, 0xf6d4b1, 1.04),
+    new T.HemisphereLight(0xfff9f0, 0xc6a787, 0.85),
   );
   const backPrint = reverse();
   const back = paperMaterial(backPrint, backPrint);
   const flat = sheet(0.014),
     curves = [sheet(0.86), sheet(0.94), sheet(1.03)];
+  const shadeFan = contactShadows(fan, curves[0], 27);
+  // Include the outgoing trick and the anonymous rack backs.
+  const shadeTable = contactShadows(world, flat, 108 + 12);
   const prints = new Map(),
     actors = new Map();
   let w = 0,
@@ -189,6 +199,8 @@ export function createTable(room, pref, relayout, lobby) {
       else a.resting = true;
     }
     room.classList.toggle("flying", flying);
+    shadeTable(actors);
+    shadeFan(actors);
     background.draw(tour.active);
     if (fan.children.length) {
       renderer.clearDepth();
@@ -232,7 +244,7 @@ export function createTable(room, pref, relayout, lobby) {
       eye.updateProjectionMatrix();
       eye.updateMatrixWorld();
       const extent = Math.max(w * 0.62, h * 0.56);
-      key.position.set(extent * 1.05, extent * 0.66, extent * 1.45);
+      key.position.set(extent * 1.05, extent * 0.86, extent * 1.36);
       key.target.position.set(0, -h * 0.34, 0);
       Object.assign(key.shadow.camera, {
         left: -extent,
@@ -576,7 +588,7 @@ export function createTable(room, pref, relayout, lobby) {
             (area?.pos.z ?? 0) -
               offset * size * 0.41 * Math.sin(yaw) +
               Math.sin(i * 5) * 0.008,
-            0.002 + i * 0.0016,
+            0.002 + i * size * 0.013,
             yaw - 0.1 * Math.sin(i * 13 + 1) - offset * 0.025,
             size,
             origin,
@@ -629,12 +641,13 @@ export function createTable(room, pref, relayout, lobby) {
               (ratio * ratio * (both ? 0.29 : 0.41) +
                 Math.sin(c * 71) * 0.014 -
                 lift);
-          const z = size * ((i - n * 0.5) * 0.043 + k * 0.67 + -lift * 0.026);
+          // Leave space for the raised corner to curl behind its neighbour.
+          const z = size * ((i - n * 0.5) * 0.066 + k * 0.72 - lift * 0.105);
           const factor = 1 - z / f;
           const pos = new V((x - w / 2) * factor, (h / 2 - y) * factor, z);
           const q = new T.Quaternion().setFromEuler(
             new T.Euler(
-              -0.23 + 0.012 * Math.cos(c * 3) + lift * 0.31,
+              -0.27 + 0.016 * Math.cos(c * 3) + lift * 0.52,
               0.213 - 0.075 * ratio + 0.012 * Math.sin(c * 13),
               -a + 0.019 * Math.cos(c * 71),
               "ZXY",
@@ -659,7 +672,7 @@ export function createTable(room, pref, relayout, lobby) {
             pos,
             q,
             size: size * factor,
-            flex: up ? 0.54 : over ? 0.29 : 0,
+            flex: up ? 0.72 : over ? 0.36 : 0,
           };
           const deal = furniture?.hands[0].pos.clone().project(camera);
           const origin = {

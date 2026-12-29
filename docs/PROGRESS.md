@@ -1,5 +1,13 @@
 # 进度
 
+## 2026-12-30 · 纸牌建模与光影
+
+在 feature/walnut-table-glb 上继续，保留已并入 4d00c89、f5c3a66 的入口迁移和验收记录。纸牌改动位于 web/paper.js 和 web/table.js。未改动 Blender 源文件、GLB、依赖、服务端或正式环境。
+
+- 手牌与桌牌分别建模弧度和纸厚，圆角增加双面倒角与纸芯。手牌抬起时弯曲和高光连动，叠牌接缝与落桌处增加软阴影。去掉周期纸纹，收紧被盖住的中央图案，保留四色角标。
+- [同一手牌改前](phase4/four.png) · [改后](paper/four.png) · [双 A 抬起前版](paper/before-raised.png) · [新版](paper/raised.png) · [大厅前版](paper/before-lobby.png) · [新版](paper/lobby.png) · [三入口实战](paper/mixed.png)。
+- 类型检查、36 项测试、Vite 构建与 Wrangler 本地试构建通过。正常及模型回退合计 432 次点牌均命中，20 次场景切换保持原手牌和选择。见[验收与性能](TEST_REPORT.md)和[交接](HANDOVER.md)。
+
 ## 2026-12-30 · Phase 4 渐进迁移完成
 
 feature/walnut-table-glb 先以 014a8c7 保存上轮 49 个文件，再以 4d00c89 提交新入口与回归测试。仅本地提交，沿用历史 Codex 作者，未更改 Git 配置。并行的纸张材质与手牌照明修改未纳入上述提交。

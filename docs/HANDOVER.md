@@ -4,6 +4,8 @@
 
 ### 下一轮直接执行
 
+纸牌光影已在两个入口共用。先看[固定牌局](paper/four.png)、[抬牌](paper/raised.png)与[本轮实测](TEST_REPORT.md)。web/paper.js 的 sheet 生成手牌或桌牌，contactShadows 按同一拓扑读取变形后的边缘。调整网格时保持三种手牌弧度的顶点顺序一致，执行 test/paper.test.js 验证闭合。web/table.js 负责两组灯光、叠放间距及逐帧同步。用本机内存房间复跑 test/spatial.cjs 和 test/motion.cjs，下一步重点看跨排途中抬牌及移动设备斜视时的边缘。
+
 1. 执行 pnpm build、pnpm test、node test/migration.cjs。最后一个脚本会自行启动临时内存房间、Vite 开发及预览入口。使用 pnpm start:client 试用构建版，pnpm start 保留原生页面。二者默认端口相同，任选其一。
 2. Phase 5 从 web/app.js 的 openPanel("settings") 开始。先整理共享偏好类型和取值范围，再做 React 设置控件，保留原生回退和现有 data-pref 选择器。接入三段资源加载与失败反馈，测试慢加载、断线和切换后恢复。不要把房间凭证或隐藏手牌放入 Zustand。
 3. 继续检查丢失上下文后手动卸载、前进后退缓存、跨排途中出牌和长时内存。修改 src/scene.ts 后执行 pnpm sync-scene。牌盒只需运行 scripts/case.py 无参数重导出。不要覆盖桌、座椅和牌盒源文件。[实测](TEST_REPORT.md) · [边界](KNOWN_ISSUES.md)。

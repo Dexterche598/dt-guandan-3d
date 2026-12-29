@@ -1,3 +1,16 @@
+# 本机验收 · 纸牌建模与光影 · 2026-12-30
+
+在 feature/walnut-table-glb 上使用 Node 24.22.3、pnpm 11.25.0、无头 Edge、RTX 5070 Ti Laptop GPU 和本机内存 SQLite。开始时 014a8c7 工作树含入口迁移，验收时 HEAD 为 f5c3a66。改前重新截取的固定牌局与 [phase4/four.png](phase4/four.png) 逐字节相同。对比[改后](paper/four.png)、[改前选中](paper/before-raised.png)、[改后选中](paper/raised.png)和大厅[改前](paper/before-lobby.png)、[改后](paper/lobby.png)。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 基本检查 | pnpm run check、pnpm test 36/36、pnpm build 和 Wrangler 原生入口 dry-run 通过。新增网格闭合、变形轮廓与隐藏牌阴影测试。Vite 共 54 个模块，Worker 28.43 KiB，gzip 8.44 KiB。未部署 |
+| test/spatial.cjs | 正常及 DT_FALLBACK=1 各八种尺寸，每种 27 张全部命中。双排 14+13、对子选中、6 种手牌张数、低高近机位、三档画质、WebGL 恢复均通过，无控制台错误。[低位](paper/low.png) · [高位](paper/high.png) · [横屏](paper/w844.png) · [竖屏](paper/w390.png) |
+| 1080p 中档拖动 | 每组 60 帧。正常路径改前平均帧间隔 5.84 ms、峰值 128 次绘制和 455,470 三角面，改后 5.63 ms、130 次和 433,422 三角面。回退版改后 5.55 ms、102 次和 327,030 三角面。两组接触阴影各占一次绘制。短时采样受并行任务影响，不能推断持续帧率提升 |
+| test/motion.cjs | 发牌 822 ms，选中 167 ms，取消 161 ms，理牌 283 ms，出牌 344 ms。刷新及断线恢复均无重播，三家 9 张示意牌背，10+ 与 10 张边界通过。[采样](paper/motion.json) |
+| 交互和同桌 | layout、encore、salon、migration 四个 Playwright 脚本均通过。十种尺寸未检出角标或按钮被挡，触摸、滑选、四机位预览、兼容桌、[构建版与开发版、原生版、机器人同桌](paper/mixed.png)、快速八次理牌及刷新恢复通过 |
+| test/switch.cjs | DT_CYCLES=10，交替 20 次保留全部 27 个 ID 和选择。三种 GLB 加载中卸载通过，旧上下文失效，监听数恢复。十次重新挂载均为 61 个几何体和 56 张纹理，强制回收后 JS 堆由 8.94 增至 9.75 MiB。未做长时泄漏判定 |
+
 # 本机验收 · Phase 4 迁移 · 2026-12-30
 
 实现 4d00c89，基线 014a8c7。Windows，Node 24.22.3，pnpm 11.25.0，Vite 7.3.8，React 19.3.1，Zustand 5.1.1，无头 Edge。运行期间出现并行的牌面和灯光编辑。按提交内容另取隔离副本验证，离线冻结锁文件安装、pnpm build（含 pnpm run check）、pnpm test 34/34、test/migration.cjs 和 Wrangler 本地试构建通过。含并行编辑的工作树另跑构建与 34 项测试通过。
