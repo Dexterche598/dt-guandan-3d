@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "../web/gltf-loader.js";
 import { sheet } from "../web/paper.js";
-import { walnut } from "../web/furniture.js";
+import { Box3, Group, Texture } from "../web/three-module.js";
+import { mergeGeometries } from "../web/geometry-utils.js";
+import { prepareSalon, walnut } from "../web/furniture.js";
 
 const bytes = readFileSync(new URL("../web" + walnut.url, import.meta.url));
 const glb = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
@@ -71,4 +73,62 @@ test("One card draw retains front, back and edge through bending", () => {
       assert.equal(tags[ids[i]], tags[ids[i + 2]]);
     }
   }
+});
+
+test("Salon survives GLTFLoader, shares PBR and keeps metric positions after batching", async () => {
+  const file = readFileSync(new URL("../web" + walnut.salon, import.meta.url));
+  assert.ok(file.length + bytes.length < 50 * 1024 * 1024);
+  const { scene } = await new GLTFLoader().parseAsync(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    "",
+  );
+  let triangles = 0;
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const key of ["position", "normal", "uv", "uv1", "color"])
+      assert.ok(o.geometry.attributes[key], o.name + " " + key);
+    triangles += o.geometry.index.count / 3;
+  });
+  assert.ok(triangles > 0 && triangles < 60000);
+  const seat = new Box3().setFromObject(scene.getObjectByName("Seat_pad"));
+  assert.ok(seat.max.y > 0.44 && seat.max.y < 0.49);
+  const surfaces = {
+    Hide: { normalMap: new Texture(), roughnessMap: new Texture() },
+    Walnut: { map: new Texture() },
+  };
+  const unit = 1 / walnut.metresPerUnit;
+  const { chair, lamp, feet, coffee } = prepareSalon(
+    scene,
+    mergeGeometries,
+    surfaces,
+    unit,
+  );
+  const bounds = new Box3().setFromObject(chair);
+  assert.ok(Math.abs(bounds.min.y) < 1e-5);
+  assert.ok(bounds.max.y > 1.08 * unit && bounds.max.y < 1.18 * unit);
+  const set = new Box3().setFromObject(coffee);
+  assert.ok(Math.abs(set.min.y - coffee.position.y) < 1e-5);
+  assert.ok(Math.abs(set.max.y - set.min.y - 0.084 * unit) < 1e-5);
+  assert.equal(feet.length, 4);
+  assert.equal(
+    new Set(feet.map((v) => [v.x.toFixed(2), v.z.toFixed(2)].join())).size,
+    4,
+  );
+  assert.equal(chair.children.length, 4);
+  const copy = chair.clone();
+  for (const [i, m] of chair.children.entries()) {
+    assert.equal(m.geometry, copy.children[i].geometry);
+    assert.equal(m.material, copy.children[i].material);
+    if (["Cordovan", "Oxblood"].includes(m.material.name)) {
+      assert.equal(m.material.normalMap, surfaces.Hide.normalMap);
+      assert.equal(m.material.roughnessMap, surfaces.Hide.roughnessMap);
+    }
+    if (m.material.name === "Carved walnut")
+      assert.equal(m.material.map, surfaces.Walnut.map);
+  }
+  assert.ok(lamp.children.some((o) => o.material.emissive.getHex() !== 0));
+  assert.throws(
+    () => prepareSalon(new Group(), mergeGeometries, surfaces, unit),
+    /Missing salon/,
+  );
 });

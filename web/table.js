@@ -3,6 +3,7 @@ import { sheet, printCard, reverse, paperMaterial } from "./paper.js";
 import { optics } from "./optics.js";
 import { club } from "./club.js";
 import { loadFurniture } from "./furniture.js";
+import { roomTour } from "./tour.js";
 
 const radians = T.MathUtils.degToRad;
 const V = T.Vector3,
@@ -72,7 +73,9 @@ export function createTable(room, pref, relayout) {
     small,
   );
   document.body.prepend(canvas);
+  const tour = roomTour(() => update(current));
   canvas.dataset.furniture = "loading";
+  canvas.dataset.salon = "loading";
   loadFurniture().then(
     (asset) => {
       interior.install(asset);
@@ -80,20 +83,37 @@ export function createTable(room, pref, relayout) {
       viewKey = "";
       canvas.dataset.furniture = "walnut";
       update(current);
+      asset
+        .loadSalon()
+        .then((salon) => {
+          interior.installSalon(asset, salon);
+          canvas.dataset.salon = "ready";
+          tour.enable(enabled);
+          update(current);
+        })
+        .catch(async (error) => {
+          await interior.optimizeFallback(true);
+          canvas.dataset.salon = "fallback";
+          console.warn("Using procedural seating", error);
+        });
     },
-    (error) => {
+    async (error) => {
+      await interior.optimizeFallback(false);
       canvas.dataset.furniture = "fallback";
+      canvas.dataset.salon = "fallback";
       console.warn("Using procedural table", error);
     },
   );
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     enabled = false;
+    tour.enable(false);
     document.body.classList.remove("spatial");
     relayout();
   });
   canvas.addEventListener("webglcontextrestored", () => {
     enabled = true;
+    tour.enable(canvas.dataset.salon === "ready");
     background.refresh();
     relayout();
   });
@@ -129,7 +149,7 @@ export function createTable(room, pref, relayout) {
       if (t < 1) invalidate();
       else a.resting = true;
     }
-    background.draw();
+    background.draw(tour.active);
     if (fan.children.length) {
       renderer.clearDepth();
       renderer.render(fan, eye);
@@ -187,6 +207,7 @@ export function createTable(room, pref, relayout) {
       h,
       quality,
       room.hidden,
+      tour.version,
       pref.pitch,
       pref.yaw,
       pref.distance,
@@ -199,20 +220,20 @@ export function createTable(room, pref, relayout) {
     const lobby = room.hidden;
     const base = furniture?.camera;
     const pitch = lobby
-      ? radians(24)
+      ? radians(18)
       : base
         ? Math.asin(base.pos.y / base.pos.length()) + radians(pref.pitch - 38)
         : radians(pref.pitch);
     const yaw = radians(lobby ? -12 : pref.yaw) + (base?.yaw ?? 0),
       distance = lobby
-        ? 1.91
+        ? 2.18
         : base
           ? (base.pos.length() * pref.distance) / 184
           : pref.distance / 100;
     world.getObjectByName("stamp").visible = !lobby && !furniture;
     key.target.position.y = lobby ? 0 : -h * 0.34;
     camera.aspect = w / h;
-    camera.fov = lobby ? 40 : (base?.fov ?? 45) + pref.lens - 45;
+    camera.fov = lobby ? 43 : (base?.fov ?? 45) + pref.lens - 45;
     const horizontal = Math.cos(pitch) * distance;
     camera.position.set(
       horizontal * Math.sin(yaw),
@@ -222,6 +243,9 @@ export function createTable(room, pref, relayout) {
     camera.lookAt(0, 0, 0);
     // Optical shift reserves the lower part of the frame for the fan.
     camera.setViewOffset(w, h, 0, h * (w < h ? 0.065 : 0.066), w, h);
+    // Looking down from a raised match camera can put the lamp in the lens.
+    interior.showPendant(tour.active);
+    if (tour.active) tour.position(camera, furniture);
     camera.updateMatrixWorld();
     interior.felt.color.set(
       [0x155946, 0x842c45, 0x2a6084, 0x674967][pref.theme],
@@ -374,7 +398,7 @@ export function createTable(room, pref, relayout) {
     document.body.classList.add("spatial");
     lens();
     for (const a of actors.values()) a.used = false;
-    if (room.hidden) preview();
+    if (room.hidden && !tour.active) preview();
     const g = state?.game,
       active = g && g.turn >= 0;
     const seats = furniture

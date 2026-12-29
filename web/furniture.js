@@ -2,7 +2,11 @@ import * as T from "./three-module.js";
 
 // Existing world units were chosen for the camera and card scale. Keep the
 // authoring file metric and adapt once, before reading world-space anchors.
-export const walnut = { url: "/art/walnut.glb", metresPerUnit: 0.7 };
+export const walnut = {
+  url: "/art/walnut.glb",
+  salon: "/art/salon.glb",
+  metresPerUnit: 0.7,
+};
 
 // Batch only stationary, opaque, non-instanced meshes. Never combine anchors,
 // card actors, lamp sprites, racks, or geometry with different shadow flags.
@@ -52,6 +56,52 @@ function batch(nodes, parent, merge) {
   }
 }
 
+// The procedural room must still work if even the optional merge module fails.
+export async function batchFallback(nodes, world) {
+  const { mergeGeometries } = await import("./geometry-utils.js");
+  batch(nodes, world, mergeGeometries);
+}
+
+export function prepareSalon(scene, merge, surfaces, unit) {
+  const chair = scene.getObjectByName("ClubChair");
+  const lamp = scene.getObjectByName("LibraryPendant");
+  const coffee = scene.getObjectByName("CoffeeSet");
+  if (
+    !chair?.children.length ||
+    !lamp?.children.length ||
+    !coffee?.children.length
+  )
+    throw Error("Missing salon assembly");
+  // Capture the foot positions in chair-local metres before merging by material.
+  const feet = [];
+  chair.updateWorldMatrix(true, true);
+  chair.traverse((o) => {
+    if (!o.isMesh || !/^Shoe[0-9]*$/.test(o.name)) return;
+    const center = new T.Box3().setFromObject(o).getCenter(new T.Vector3());
+    feet.push(chair.worldToLocal(center));
+  });
+  if (feet.length !== 4) throw Error("Incomplete chair feet");
+  for (const part of [chair, lamp, coffee]) {
+    part.removeFromParent();
+    part.scale.setScalar(unit);
+    part.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      if (m.name === "Oxblood" || m.name === "Cordovan") {
+        m.normalMap = surfaces.Hide?.normalMap;
+        m.roughnessMap = surfaces.Hide?.roughnessMap;
+        m.normalScale.setScalar(0.57);
+        m.roughness = m.name === "Oxblood" ? 1 : 0.92;
+      } else if (m.name === "Carved walnut" && surfaces.Walnut?.map) {
+        m.map = surfaces.Walnut.map;
+        m.color.set(0xd2b59a);
+      }
+    });
+    batch([part], part, merge);
+  }
+  return { chair, lamp, feet, coffee };
+}
+
 export async function loadFurniture(config = walnut) {
   const { GLTFLoader } = await import("./gltf-loader.js");
   const { mergeGeometries } = await import("./geometry-utils.js");
@@ -86,12 +136,14 @@ export async function loadFurniture(config = walnut) {
     throw Error("Invalid furniture dimensions");
 
   let felt;
+  const surfaces = {};
   const rack = required("CardRack");
   rack.removeFromParent();
   rack.castShadow = rack.receiveShadow = true;
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
+    surfaces[m.name] = m;
     if (m.name === "Baize") felt = m;
     o.receiveShadow = true;
     for (const map of [m.map, m.normalMap, m.roughnessMap])
@@ -100,6 +152,10 @@ export async function loadFurniture(config = walnut) {
   if (!felt?.map || !rack.isMesh) throw Error("Incomplete furniture");
   batch([scene], root, mergeGeometries);
   return {
+    loadSalon: async () => {
+      const { scene } = await new GLTFLoader().loadAsync(config.salon);
+      return prepareSalon(scene, mergeGeometries, surfaces, unit);
+    },
     batchRoom: (nodes, world) => batch(nodes, world, mergeGeometries),
     root,
     radius,

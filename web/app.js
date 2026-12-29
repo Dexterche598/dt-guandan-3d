@@ -112,7 +112,9 @@ function send(t, data = {}) {
 }
 function busy(flag) {
   joining = flag;
-  for (const el of document.querySelectorAll("#create,#join,#enter,#watch"))
+  for (const el of document.querySelectorAll(
+    "#create,#join,#enter,#watch,#visit",
+  ))
     el.disabled = flag;
 }
 function enter(code, watch = false) {
@@ -148,6 +150,8 @@ function enter(code, watch = false) {
       if (socket !== ws) return;
       const data = JSON.parse(e.data);
       if (data.error) {
+        const fill = panel.querySelector('[data-action="fillBots"]');
+        if (fill) fill.disabled = false;
         if (panel.open) panel.querySelector("output").textContent = data.error;
         else note(data.error);
         return;
@@ -182,7 +186,11 @@ function enter(code, watch = false) {
       if (dialog === "options") panel.close();
       if (dialog === "records" && panel.open) openPanel("records");
       if (dialog === "bots" && panel.open) {
-        if (active() || state.me < 0 || state.me !== state.host) panel.close();
+        const filled =
+          panel.querySelector('[data-action="fillBots"]:disabled') &&
+          !state.players.includes(null);
+        if (filled || active() || state.me < 0 || state.me !== state.host)
+          panel.close();
         else openPanel("bots");
       }
       drag = null;
@@ -1039,7 +1047,9 @@ document.onclick = async (e) => {
     if (x !== (state.difficulty ?? "normal"))
       send("bots", { op: "difficulty", difficulty: x });
   } else if (t === "addBot" || t === "removeBot" || t === "fillBots") {
-    if (t === "fillBots") panel.close();
+    // Keep Ready behind the modal until the new room version arrives.
+    if (t === "fillBots" && connected && ws?.readyState === 1)
+      el.disabled = true;
     send("bots", {
       op: t === "fillBots" ? "fill" : t === "addBot" ? "add" : "remove",
       index: j,

@@ -73,11 +73,13 @@ export function optics(renderer, world, lens, small) {
       material.uniforms.blur.value = quality === 0 ? 0 : 1;
       refresh();
     },
-    draw() {
+    draw(tour = false) {
       if (dirty) {
         renderer.getDrawingBufferSize(resolution);
         target.setSize(resolution.x, resolution.y);
-        material.uniforms.focus.value = lens.position.length();
+        material.uniforms.focus.value = tour
+          ? lens.far
+          : lens.position.length();
         renderer.setRenderTarget(target);
         renderer.clear();
         renderer.render(world, lens);

@@ -2346,3 +2346,80 @@ dialog .lens span {
     bottom: 3%;
   }
 }
+
+#home header #visit {
+  width: auto;
+  padding: 0 1.15em;
+  margin-left: auto;
+  margin-right: 0.85em;
+  font-weight: 400;
+}
+#home.touring > :not(#tour),
+.spatial #home.touring:before {
+  display: none;
+}
+.spatial #home.touring {
+  background: none;
+}
+#tour {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: linear-gradient(
+    180deg,
+    #10070466,
+    transparent 17%,
+    transparent 81%,
+    #100704ae
+  );
+}
+#tour:active {
+  cursor: grabbing;
+}
+#tour #backHome {
+  position: absolute;
+  left: 4%;
+  top: 5%;
+  background: #170e09be;
+  font-weight: 400;
+}
+#tour [role="group"] {
+  display: flex;
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-block: 1px solid #d9ad637d;
+  background: #180e08db;
+}
+#tour [data-view] {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  background: none;
+  padding: 0 clamp(1.25em, 3vw, 3em);
+  letter-spacing: 0.15em;
+  font-weight: 400;
+}
+#tour [data-view][aria-pressed="true"] {
+  background: var(--brass);
+  color: #312009;
+  text-shadow: none;
+}
+@media (max-width: 420px) {
+  #tour [data-view] {
+    padding: 0 0.95em;
+  }
+  #home header #visit {
+    padding: 0 0.7em;
+    margin-right: 0.25em;
+  }
+  #home header {
+    gap: 0.22em;
+  }
+  #home .profile input {
+    width: 5em;
+  }
+}

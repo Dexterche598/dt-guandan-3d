@@ -1,8 +1,11 @@
+import { salonWalls, shadeGlass, seeded } from "./salon.js";
 import * as T from "./three-module.js";
+import { batchFallback } from "./furniture.js";
 import { chair } from "./upholstery.js";
 import { painted } from "./paper.js";
 
 export function club(scene, redraw, small) {
+  const rand = seeded();
   const loader = new T.TextureLoader();
   function tile(name, n) {
     const map = loader.load("/art/" + name + ".webp", redraw);
@@ -139,8 +142,8 @@ export function club(scene, redraw, small) {
   // Club room in world coordinates. Batch the book spines, shelves and wall mouldings.
   const roomStart = scene.children.length;
   const boxes = [];
-  const box = (x, y, z, w, h, d, color) =>
-    boxes.push({ x, y, z, w, h, d, color });
+  const box = (x, y, z, w, h, d, color, yaw = 0) =>
+    boxes.push({ x, y, z, w, h, d, color, yaw });
   const floorWood = wood.clone();
   floorWood.roughness = 0.51;
   floorWood.onBeforeCompile = (shader) => {
@@ -165,7 +168,7 @@ export function club(scene, redraw, small) {
     x.fillRect(0, 0, 768, 768);
     for (let i = 0; i < 57000; i++) {
       x.fillStyle = i % 2 ? "#ad875833" : "#13090655";
-      x.fillRect(Math.random() * 768, Math.random() * 768, 3, 2);
+      x.fillRect(rand() * 768, rand() * 768, 3, 2);
     }
     for (const i of [8, 12, 15, 40, 45, 49, 52]) {
       x.strokeStyle = "#af8957";
@@ -197,54 +200,7 @@ export function club(scene, redraw, small) {
     cylinder(0.51, 0.08, -0.61, wood),
   );
 
-  box(0, 1, -3.5, 12, 5, 0.1, 0x301911);
-  for (let j = -5; j <= 5; j++) {
-    box(j, 0.8, -3.24, 0.08, 3.4, 0.45, 0x5e341e);
-    for (let k = 0; k < 6; k++) {
-      const y = k * 0.39 - 0.68;
-      box(j + 0.5, y, -3.22, 1, 0.045, 0.48, 0x61361f);
-      for (let i = 0; i < 12; i++) {
-        const h =
-            0.21 + 0.12 * (0.5 + 0.5 * Math.sin(j * 25 + i * 79 + k * 42)),
-          x = j + 0.09 + i * 0.074;
-        box(
-          x,
-          y + h / 2 + 0.02,
-          -3.15,
-          0.07,
-          h,
-          0.23,
-          [0x6c3422, 0x45291b, 0x344442, 0x794c29, 0x291613][
-            Math.abs(i + j * 17 + k * 3) % 5
-          ],
-        );
-        box(x, y + h - 0.04, -3.032, 0.067, 0.009, 0.008, 0xb18553);
-        box(x, y + h - 0.055, -3.032, 0.067, 0.003, 0.008, 0xe9c488);
-        box(x, y + 0.065, -3.032, 0.067, 0.007, 0.008, 0xd9ac70);
-      }
-    }
-  }
-  for (let j = -5; j <= 5; j++) {
-    box(j, 0.74, -2.97, 0.092, 3, 0.046, 0x3d2118);
-    for (const offset of [-0.037, 0.037])
-      box(j + offset, 0.74, -2.943, 0.006, 3, 0.006, 0x9f713e);
-    for (let k = 0; k < 6; k++)
-      box(j + 0.5, k * 0.39 - 0.68, -2.971, 1, 0.007, 0.012, 0xa2673f);
-  }
-  const shelves = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    mat(0xffffff),
-    boxes.length,
-  );
-  obj.rotation.set(0, 0, 0);
-  boxes.forEach(({ x, y, z, w, h, d, color }, i) => {
-    obj.position.set(x, y, z);
-    obj.scale.set(w, h, d);
-    obj.updateMatrix();
-    shelves.setMatrixAt(i, obj.matrix);
-    shelves.setColorAt(i, new T.Color(color));
-  });
-  scene.add(shelves);
+  salonWalls({ mesh, box, mat, wood, gold, nap });
   const pane = painted(768, 768, (x, w, h) => {
     const sky = x.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#131c2f");
@@ -252,30 +208,50 @@ export function club(scene, redraw, small) {
     x.fillStyle = sky;
     x.fillRect(0, 0, w, h);
 
+    // Distant buildings fade into blue haze behind the nearer row.
+    for (let i = 0; i < 35; i++) {
+      const y = 145 + rand() * 185;
+      x.fillStyle = i % 2 ? "#233759" : "#1e3252";
+      x.fillRect(i * 24, y, 19 + rand() * 17, h);
+      for (let k = 0; k < 15; k++) {
+        x.fillStyle = rand() < 0.4 ? "#ffd69d75" : "#a8d9ff73";
+        x.fillRect(
+          i * 24 + Math.floor(rand() * 3) * 6 + 3,
+          y + Math.floor(rand() * 23) * 9 + 4,
+          2.5,
+          3,
+        );
+      }
+    }
     for (let i = 0; i < 22; i++) {
       const left = i * 39,
-        roof = 220 + Math.random() * 265;
+        roof = 220 + rand() * 265;
       x.fillStyle = i % 2 ? "#101b2d" : "#192942";
       x.fillRect(left, roof, 39, h);
       for (let j = 0; j < 3; j++)
         for (let y = roof + 5; y < h; y += 15) {
-          if (Math.random() > 0.37) continue;
-          x.fillStyle = Math.random() > 0.6 ? "#ffcf8c" : "#99c9eb";
-          x.fillRect(
-            left + 5 + j * 11,
-            y,
-            4 + Math.random() * 3,
-            3 + Math.random() * 3,
-          );
+          if (rand() > 0.37) continue;
+          x.fillStyle = rand() > 0.6 ? "#ffcf8c" : "#99c9eb";
+          x.fillRect(left + 5 + j * 11, y, 4 + rand() * 3, 3 + rand() * 3);
         }
     }
+    const reflections = x.createLinearGradient(0, 0, w, 0);
+    for (const [t, col] of [
+      [0, "#ee9d5160"],
+      [0.16, "#ee9d5110"],
+      [0.62, "#90b4ea09"],
+      [1, "#100d1c7a"],
+    ])
+      reflections.addColorStop(t, col);
+    x.fillStyle = reflections;
+    x.fillRect(0, 0, w, h);
     for (let i = 0; i < 2000; i++) {
       x.fillStyle = i % 3 ? "#bbdeff33" : "#ffe3b966";
-      x.fillRect(Math.random() * w, Math.random() * h, 0.7, Math.random() * 4);
+      x.fillRect(rand() * w, rand() * h, 0.7, rand() * 4);
     }
   });
   mesh(
-    new T.BoxGeometry(2.5, 3, 0.09),
+    new T.BoxGeometry(2.52, 3, 0.09),
     new T.MeshBasicMaterial({ map: pane }),
     2.85,
     0.85,
@@ -295,6 +271,8 @@ export function club(scene, redraw, small) {
     scene.add(copy);
     chairs.push(copy);
   }
+  let oldShade, ceilingLight;
+  const sideTableTop = new T.Vector3();
   for (const [x, z, y, r] of [
     [-1.37, -1.82, 0.088, 0.154],
     [0.05, -0.01, 2.57, 0.46],
@@ -374,23 +352,54 @@ export function club(scene, redraw, small) {
         z,
       ).rotation.x = -Math.PI / 2;
       for (let i = 0; i < 3; i++) {
-        const book = mesh(
-          new T.BoxGeometry(0.155, 0.03, 0.195),
-          mat([0x2a1c11, 0x69361e, 0x2c362c][i]),
-          x + 0.181,
-          y - 0.465 + i * 0.031,
-          z - 0.03,
-        );
-        book.rotation.y = 0.18 * i;
+        // Hard covers over a recessed page block. Keep them in the shelf draw.
+        const angle = 0.18 * i,
+          c = Math.cos(angle),
+          sn = Math.sin(angle);
+        const cover = [0x372019, 0x692618, 0x243f36][i];
+        const layer = (u, v, t, w, h, d, color) =>
+          box(
+            x + 0.208 + u * c + t * sn,
+            y - 0.465 + i * 0.03 + v,
+            z - 0.03 + t * c - u * sn,
+            w,
+            h,
+            d,
+            color,
+            angle,
+          );
+        for (const v of [-0.013, 0.013])
+          layer(0, v, 0, 0.155, 0.004, 0.195, cover);
+        layer(-0.074, 0, 0, 0.008, 0.025, 0.195, cover);
+        layer(0, 0, 0, 0.145, 0.022, 0.187, 0xc4a67b);
+        for (const t of [-0.076, -0.07, 0.07, 0.076])
+          layer(-0.078, 0, t, 0.0015, 0.022, 0.002, 0xc99045);
+        if (i === 2) {
+          for (const sign of [-1, 1]) {
+            layer(sign * 0.062, 0.0152, 0, 0.001, 0.0005, 0.167, 0xc39859);
+            layer(0, 0.0152, sign * 0.083, 0.125, 0.0005, 0.001, 0xc39859);
+          }
+          for (let k = -2; k <= 2; k++)
+            layer(
+              0,
+              0.0153,
+              0.007 * k,
+              0.062 - Math.abs(k) * 0.017,
+              0.0006,
+              0.002,
+              0xc39859,
+            );
+        }
       }
       mesh(new T.CylinderGeometry(0.4, 0.41, 0.08, 48), wood, x, y - 0.52, z);
+      sideTableTop.set(x, y - 0.48, z);
 
-      const halo = painted(128, 128, (ctx) => {
-        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-        g.addColorStop(0, "#ffbe6744");
+      const halo = painted(256, 256, (ctx) => {
+        const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+        g.addColorStop(0, "#ffbe6738");
         g.addColorStop(1, "#ff9f3700");
         ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillRect(0, 0, 256, 256);
       });
       const glow = new T.Sprite(
         new T.SpriteMaterial({
@@ -399,11 +408,31 @@ export function club(scene, redraw, small) {
           depthWrite: false,
         }),
       );
-      glow.scale.set(0.55, 0.49, 1);
+      glow.scale.set(0.48, 0.41, 1);
       glow.position.set(x, y, z + 0.24);
       scene.add(glow);
-    } else shade.material = gold;
+    } else {
+      shade.material.dispose();
+      shade.material = gold;
+      oldShade = shade;
+      ceilingLight = lamp;
+    }
   }
+  const shelves = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    mat(0xffffff),
+    boxes.length,
+  );
+  obj.rotation.set(0, 0, 0);
+  boxes.forEach(({ x, y, z, w, h, d, color, yaw }, i) => {
+    obj.rotation.y = yaw;
+    obj.position.set(x, y, z);
+    obj.scale.set(w, h, d);
+    obj.updateMatrix();
+    shelves.setMatrixAt(i, obj.matrix);
+    shelves.setColorAt(i, new T.Color(color));
+  });
+  scene.add(shelves);
   scene.add(new T.HemisphereLight(0xffefde, 0x927766, 0.29));
   const key = new T.SpotLight(0xfff9ee, 9.1, 5, 0.69, 0.92, 2);
   key.position.set(-0.45, 1.67, -0.28);
@@ -418,9 +447,11 @@ export function club(scene, redraw, small) {
   const wallLamp = new T.PointLight(0xffae67, 1.04, 3);
   wallLamp.position.set(0.36, 0.46, -2.45);
   scene.add(wallLamp);
-  mesh(new T.BoxGeometry(2.55, 0.62, 0.25), wood, 2.85, -0.81, -2.68);
+  mesh(new T.BoxGeometry(2.55, 0.88, 0.25), wood, 2.85, -0.84, -2.68);
   scene.fog = new T.FogExp2(0x0a0809, 0.128);
-  const staticRoom = scene.children.slice(roomStart);
+  const staticRoom = scene.children
+    .slice(roomStart)
+    .filter((o) => !chairs.includes(o) && o !== oldShade);
   const contact = painted(128, 128, (ctx) => {
     const shade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
     shade.addColorStop(0, "#080403e6");
@@ -435,8 +466,21 @@ export function club(scene, redraw, small) {
     depthWrite: false,
   });
   const patch = new T.PlaneGeometry(1.62, 1.48);
+  let pendant;
   return {
     felt,
+    showPendant(visible) {
+      if (pendant) pendant.visible = visible;
+    },
+    async optimizeFallback(tableLoaded) {
+      const nodes = tableLoaded ? chairs : [...staticRoom, ...chairs, fallback];
+      try {
+        await batchFallback(nodes, scene);
+        redraw();
+      } catch (error) {
+        console.warn("Keeping original room meshes", error);
+      }
+    },
     install(asset) {
       fallback.visible = false;
       scene.add(asset.root, ...asset.racks);
@@ -468,6 +512,65 @@ export function club(scene, redraw, small) {
       mesh(patch, shade, 0, carpet.position.y + 0.011, 0).rotation.x =
         -Math.PI / 2;
       asset.batchRoom(staticRoom, scene);
+      redraw();
+    },
+    installSalon(asset, { chair, lamp, feet, coffee }) {
+      // Seat markers are at the backrest. The chair origin is on the carpet.
+      const floorY = carpet.position.y + 0.01;
+      const contacts = new T.InstancedMesh(
+        new T.PlaneGeometry(0.198, 0.16),
+        shade,
+        feet.length * 3,
+      );
+      const footMatrix = new T.Matrix4().makeRotationX(-Math.PI / 2);
+      let slot = 0;
+      for (const [i, index] of [2, 3, 1].entries()) {
+        const anchor = asset.seats[index];
+        const copy = chair.clone();
+        copy.position.copy(anchor.pos);
+        copy.position.y = floorY;
+        copy.rotation.y = anchor.yaw;
+        copy.name = "Chair_" + index;
+        scene.add(copy);
+        for (const foot of feet) {
+          const pos = copy.localToWorld(foot.clone());
+          footMatrix.setPosition(pos.x, floorY + 0.002, pos.z);
+          contacts.setMatrixAt(slot++, footMatrix);
+        }
+        chairs[i].removeFromParent();
+      }
+      const stale = new Set();
+      for (const copy of chairs)
+        copy.traverse((o) => {
+          if (o.geometry) stale.add(o.geometry);
+          if (o.isInstancedMesh) o.dispose();
+          if (o.material && ![wood, hide, gold].includes(o.material))
+            stale.add(o.material);
+        });
+      stale.forEach((item) => item.dispose());
+      chairs.length = 0;
+      oldShade.removeFromParent();
+      oldShade.geometry.dispose();
+      // Centre the fixture over the table. The key light is offset for modelling.
+      lamp.position.set(0, asset.light.pos.y, 0);
+      ceilingLight.position.copy(lamp.position);
+      ceilingLight.position.y += 0.07;
+      ceilingLight.intensity = 1.45;
+      shadeGlass(lamp);
+      pendant = lamp;
+      pendant.visible = false;
+      coffee.position.copy(sideTableTop);
+      coffee.position.x -= 0.18;
+      coffee.position.z += 0.15;
+      asset.coffee = coffee.position.clone();
+      mesh(
+        new T.PlaneGeometry(0.26, 0.25),
+        shade,
+        coffee.position.x,
+        coffee.position.y + 0.001,
+        coffee.position.z,
+      ).rotation.x = -Math.PI / 2;
+      scene.add(contacts, lamp, coffee);
       redraw();
     },
   };

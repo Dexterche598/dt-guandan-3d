@@ -30,8 +30,10 @@
             maxlength="14"
             aria-label="昵称"
             placeholder="输入昵称"
-            autocomplete="nickname" /><span data-icon="edit"></span></label
-        ><button
+            autocomplete="nickname" /><span data-icon="edit"></span
+        ></label>
+        <button id="visit" hidden><span data-icon="eye"></span>查看牌室</button>
+        <button
           data-action="settings"
           aria-label="设置"
           data-icon="settings"
@@ -52,6 +54,15 @@
         <div class="switchLabel">绒布颜色</div>
         <div id="themes"></div>
       </footer>
+      <section id="tour" aria-label="查看牌室" hidden>
+        <button id="backHome"><span data-icon="back"></span>返回大厅</button>
+        <div role="group" aria-label="观察位置">
+          <button data-view="room">全景</button>
+          <button data-view="seat">座椅</button>
+          <button data-view="lamp">吊灯</button>
+          <button data-view="side">边桌</button>
+        </div>
+      </section>
     </main>
     <main id="room" hidden></main>
     <dialog id="panel"></dialog>

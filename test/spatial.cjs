@@ -13,6 +13,8 @@ const { chromium } = require("playwright");
       p.waitForSelector(
         'body.spatial #table[data-furniture="' +
           (fallback ? "fallback" : "walnut") +
+          '"][data-salon="' +
+          (fallback ? "fallback" : "ready") +
           '"]',
       );
     p.on("console", (m) => {
@@ -192,7 +194,8 @@ const { chromium } = require("playwright");
           tris: Math.max(...frames.map((f) => f.triangles)),
           load: performance
             .getEntriesByType("resource")
-            .find((e) => e.name.endsWith(".glb"))?.duration,
+            .filter((e) => e.name.endsWith(".glb"))
+            .map((e) => [new URL(e.name).pathname, e.duration]),
         };
       }),
     );
