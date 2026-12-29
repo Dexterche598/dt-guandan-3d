@@ -17,29 +17,17 @@
 }
 body {
   margin: 0;
-  --hero: url(/art/hero0.webp);
-  --scene: url(/art/school.jpg);
-  --profile: url(/art/0-q.webp);
   --felt: #13584b;
   --s: var(--ink);
 }
 body[data-theme="1"] {
-  --hero: url(/art/hero1.webp);
-  --profile: url(/art/1-q.webp);
-  --scene: url(/art/shimo.jpg);
   --felt: #6c293c;
   --s: var(--red);
 }
 body[data-theme="2"] {
-  --hero: url(/art/hero2.webp);
-  --profile: url(/art/2-q.webp);
-  --scene: url(/art/kawasaki.jpg);
   --felt: #214b60;
 }
 body[data-theme="3"] {
-  --hero: url(/art/hero3.webp);
-  --profile: url(/art/3-q.webp);
-  --scene: url(/art/shimo.jpg);
   --felt: #493451;
   --s: var(--red);
 }
@@ -1811,5 +1799,479 @@ dialog .strategy {
   .live .center:not(.playzone) {
     max-height: 29dvh;
     overflow-y: auto;
+  }
+}
+/* Private club: fixed camera surface with DOM for text, controls and keyboard access. */
+body {
+  --profile: url(/art/back.svg);
+  --scene: url(/art/walnut.webp);
+  --hero: url(/art/back.svg);
+}
+#home .hero {
+  inset: 0;
+  background-size: cover;
+}
+#home .theme i {
+  display: grid;
+  place-items: center;
+  background: var(--swatch);
+  color: #fae1a8;
+}
+#home .suit1 {
+  --swatch: #672535;
+}
+#home .suit0 {
+  --swatch: #175544;
+}
+#home .suit2 {
+  --swatch: #244766;
+}
+#home .suit3 {
+  --swatch: #473552;
+}
+#home .theme i svg {
+  display: block;
+  width: 55%;
+}
+#home .theme > svg,
+.portrait > svg:not(.ring) {
+  display: none;
+}
+#room .portrait {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  width: auto;
+  aspect-ratio: auto;
+  display: contents;
+}
+#room .ring {
+  display: none;
+}
+#room time {
+  position: static;
+  transform: none;
+  padding: 0.15em 0.39em;
+  background: none;
+  box-shadow: none;
+  color: #ffe2a5;
+  font: 600 1em Georgia;
+}
+#room .botTag {
+  position: static;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  font-weight: 400;
+  color: #d9bf90;
+  padding: 0;
+}
+#room .player {
+  gap: 0.23em;
+  flex-direction: column-reverse;
+  text-align: center;
+  pointer-events: none;
+}
+#room .player button {
+  pointer-events: auto;
+}
+#room .player.turn .info b {
+  color: #ffda86;
+}
+#room .info span {
+  display: block;
+}
+#room .info small {
+  font-weight: 400;
+}
+dialog .lens input {
+  accent-color: #d7b576;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+}
+dialog .lens span {
+  min-width: 4.2em;
+  text-align: right;
+}
+#table {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+}
+.spatial:has(#room:not([hidden])) #table {
+  display: block;
+}
+.spatial #room {
+  background: none;
+  touch-action: none;
+  user-select: none;
+  --hand: 40dvh;
+  font-family: Georgia, "SimSun", serif;
+}
+.spatial #room nav {
+  background: linear-gradient(#080401ed, #08040170 60%, transparent);
+  z-index: 4;
+}
+.spatial .felt,
+.spatial .backs {
+  display: none;
+}
+.spatial #room .arena {
+  inset: 0;
+  pointer-events: none;
+}
+.spatial #room .arena :is(button, select, .actions) {
+  pointer-events: auto;
+}
+.spatial #room .north {
+  left: 60%;
+  top: 21%;
+  transform: none;
+}
+.spatial #room .south {
+  left: 9%;
+  bottom: 30%;
+  transform: translateX(-50%);
+}
+.spatial #room .waiting .south {
+  bottom: 9%;
+  left: 50%;
+}
+.spatial #room .east,
+.spatial #room .west {
+  top: 46%;
+  transform: translateX(-50%);
+}
+.spatial #room .east {
+  left: 89%;
+  right: auto;
+}
+.spatial #room .west {
+  left: 11%;
+}
+.spatial #room .center {
+  top: 42%;
+  width: 54%;
+}
+.spatial #room .wait {
+  top: 51%;
+}
+.spatial #room .played {
+  opacity: 0;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+}
+.spatial #room .playzone:has(.played) {
+  top: 52%;
+  font-size: 0.92em;
+}
+.spatial #room .hand,
+.spatial #room .hand .row {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+  display: block;
+  opacity: 0;
+}
+.spatial #room .hand .card {
+  position: absolute;
+  translate: none;
+  transform: none;
+  pointer-events: auto;
+  border-radius: 0;
+  overflow: hidden;
+}
+.spatial #room .hand .stock {
+  pointer-events: none;
+  translate: none;
+  rotate: none;
+}
+.spatial #room .handtools,
+.spatial #room .actions {
+  position: absolute;
+  bottom: 6%;
+  left: auto;
+  right: 2%;
+  transform: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.38em;
+  width: 12%;
+  max-width: none;
+  z-index: 3;
+}
+.spatial #room .handtools {
+  right: auto;
+  left: 2%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+}
+.spatial #room .handtools [data-action="smart"] {
+  grid-column: span 2;
+}
+.spatial #room :is(.handtools, .actions) button {
+  font: 600 clamp(14px, 1.27vw, 23px) var(--serif);
+  color: #ffe5ae;
+  text-shadow: 0 2px 5px #160900;
+  box-shadow: none;
+  outline: none;
+  background: none;
+  border: 0;
+  clip-path: none;
+  width: 100%;
+  height: 2.45em;
+  min-width: 0;
+  border-radius: 0;
+  gap: 0.24em;
+  padding: 0;
+}
+.spatial
+  #room
+  :is(.handtools, .actions)
+  button:is(:hover, :focus-visible):enabled,
+.spatial #room .handtools [aria-pressed="true"] {
+  background: #ffc25a17;
+  color: #fff;
+}
+.spatial #room .actions .primary {
+  border-bottom: 2px solid #edbc6e;
+  font-size: 1.2em;
+  max-width: 5em;
+}
+.spatial #room .actions span {
+  font-size: 0.88em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.spatial #room .info {
+  font-weight: 400;
+  color: #ffedce;
+  text-shadow: 0 1px 5px black;
+}
+.spatial #room .info span {
+  font-size: 0.86em;
+  margin-top: 0.2em;
+}
+.spatial #room .player time {
+  position: absolute;
+  top: 100%;
+}
+.spatial #room .actions svg {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .spatial #room .actions,
+  .spatial #room .handtools {
+    bottom: 2%;
+    gap: 0;
+  }
+  .spatial #room .actions button,
+  .spatial #room .handtools button {
+    height: 2.1em;
+  }
+  .spatial #room .south {
+    bottom: 30%;
+  }
+  .spatial #room .player {
+    font-size: 11px;
+    gap: 0;
+  }
+  .spatial #room .north {
+    top: 21%;
+  }
+  .spatial #room .wait h2:before {
+    display: none;
+  }
+  .spatial #room .info span {
+    margin: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .spatial #room .north {
+    top: 21%;
+  }
+  .spatial #room .east,
+  .spatial #room .west {
+    top: 36%;
+  }
+  .spatial #room .east {
+    left: 84%;
+  }
+  .spatial #room .west {
+    left: 16%;
+  }
+  .spatial #room .center {
+    top: 48%;
+    width: 70%;
+  }
+  .spatial #room .south {
+    bottom: 39%;
+    left: 18%;
+  }
+  .spatial #room .actions,
+  .spatial #room .handtools {
+    bottom: var(--tools-y, 30%);
+    width: 48%;
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+  }
+  .spatial #room .actions span {
+    white-space: nowrap;
+  }
+  .spatial #room .actions button,
+  .spatial #room .handtools button {
+    height: 2.5em;
+  }
+  .spatial #room .wait {
+    width: 93%;
+    top: 57%;
+  }
+  .spatial #room .playzone:has(.played) {
+    top: 51%;
+  }
+}
+
+.spatial #room .info b,
+.spatial #room nav,
+.spatial #room nav button,
+.spatial #room .actions button,
+.spatial #room .handtools button {
+  font-weight: 400;
+}
+
+.spatial #room .center h2 {
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  font-size: clamp(16px, 1.72vw, 34px);
+}
+.spatial #room .playzone h2 {
+  margin: 0.1em;
+}
+.spatial #room .playzone p {
+  margin: 0.5em auto;
+}
+.spatial #room .player .botTag {
+  color: #cead7d;
+  font-size: 0.74em;
+}
+.spatial #room .info span {
+  color: #e3d7be;
+}
+.spatial #room .player.turn .info span {
+  color: #ffcf79;
+}
+.spatial #room .actions {
+  text-shadow: 0 1px 4px black;
+}
+@media (max-aspect-ratio: 1/1) {
+  .spatial #room .north {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 23%;
+  }
+  .spatial #room .south {
+    bottom: 40%;
+  }
+  .spatial #room .east,
+  .spatial #room .west {
+    top: 37%;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .spatial #room .west,
+  .spatial #room .east {
+    top: 42%;
+  }
+  .spatial #room .player .botTag {
+    display: none;
+  }
+  .spatial #room .playzone:has(.played) {
+    top: 53%;
+  }
+}
+
+#room .card.suit2 {
+  color: #105747;
+}
+#room .card.suit3 {
+  color: #cd5014;
+}
+#room .hand .inverted {
+  display: none;
+}
+#room .card.joker .corner {
+  font:
+    700 0.52em/0.95 Georgia,
+    serif;
+}
+.spatial #room .hand .corner:not(.inverted) {
+  inset: 0 auto auto 0;
+  width: min(100%, var(--gap));
+  font-size: 14px;
+}
+.spatial #room .hand .stock {
+  width: 100%;
+  height: 100%;
+}
+.spatial #room .hand .card .corner svg {
+  width: 10px;
+  height: 10px;
+}
+.spatial #room .hand .card .corner small {
+  font-size: 7px;
+}
+.spatial #room .hand .card.joker .corner {
+  font-size: 8px;
+}
+.spatial #room .arena .info {
+  max-width: 19vw;
+}
+.spatial #room .info button {
+  margin: 0.2em auto;
+}
+@media (max-aspect-ratio: 1/1) {
+  .spatial #room .north {
+    top: 24%;
+  }
+  .spatial #room .player .info {
+    max-width: 30vw;
+  }
+  .spatial #room .south {
+    bottom: 41%;
+  }
+  .spatial #room .actions,
+  .spatial #room .handtools {
+    bottom: min(35%, var(--tools-y, 27%));
+  }
+}
+
+#panel:has(.lens) {
+  max-height: 90dvh;
+  overflow: auto;
+}
+#panel .lens {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.spatial #room .info b {
+  max-width: 10vw;
+}
+@media (max-aspect-ratio: 1/1) {
+  .spatial #room .info b {
+    max-width: 17vw;
   }
 }

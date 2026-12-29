@@ -6,7 +6,6 @@ import {
   esc,
   bands,
   suitsOrder,
-  faceArt,
 } from "./kit.js";
 import { hints } from "./hints.js";
 import { arrange } from "./strategy.js";
@@ -34,6 +33,10 @@ let ws,
   joining = false;
 const pref = {
   theme: 0,
+  pitch: 32,
+  yaw: 0,
+  distance: 180,
+  lens: 42,
   seconds: 30,
   rows: "auto",
   smart: false,
@@ -46,6 +49,20 @@ const urlCode = new URLSearchParams(location.search).get("room") || "";
 document
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+
+let table, loading;
+function loadTable() {
+  if (!loading)
+    loading = import("./table.js")
+      .then(({ createTable }) => {
+        table = createTable(room, pref, layout);
+        if (state) layout();
+      })
+      .catch((e) => {
+        console.warn("3D unavailable", e);
+        note("无法启用 WebGL，已使用兼容牌桌");
+      });
+}
 function theme() {
   body.dataset.theme = pref.theme;
   body.classList.toggle("still", !pref.motion);
@@ -65,7 +82,7 @@ function theme() {
         s +
         '">' +
         "<i>" +
-        faceArt(s + "-q") +
+        icon(s) +
         "</i>" +
         icon(s) +
         "<span>" +
@@ -100,6 +117,7 @@ function enter(code, watch = false) {
   }
   if (!/^\d{6}$/.test(code)) return note("请填写六位房间号");
   panel.close();
+  loadTable();
   busy(true);
   key = code;
   localStorage.dtName = nick.value.trim();
@@ -261,7 +279,6 @@ function seat(j) {
     '">' +
     (p
       ? '<div class="portrait">' +
-        faceArt(j + "-q") +
         (p.bot
           ? '<span class="botTag" aria-label="机器人" title="机器人">AI · ' +
             difficulties[state.difficulty ?? "normal"] +
@@ -427,7 +444,11 @@ function draw(old) {
               " → " +
               who(t.to) +
               " · " +
-              ranks[rank(t.give)] +
+              (rank(t.give) === 14
+                ? "红 JOKER"
+                : rank(t.give) === 13
+                  ? "黑 JOKER"
+                  : ranks[rank(t.give)]) +
               (t.back == null ? " 等待还贡" : " 已还") +
               "</p>",
           )
@@ -473,19 +494,23 @@ function draw(old) {
       tool("clear", "清空选择", "undo") +
       tool("rows", "切换单双排", "cards") +
       "</div>";
-  const flight = pref.motion && room.querySelector(".playzone .played");
+  const flight =
+    !table?.enabled && pref.motion && room.querySelector(".playzone .played");
   const origin = flight && flight.getBoundingClientRect();
   room.innerHTML = html;
   if (a && i >= 0) layout();
   refreshSelection();
   tick();
-  effects(old, flight, origin);
+  if (!table?.enabled) effects(old, flight, origin);
 }
 let sortedKey = "",
   packs = [];
 function layout() {
   const hand = room.querySelector(".hand");
-  if (!hand) return;
+  if (!hand) {
+    table?.update(state);
+    return;
+  }
   const sortButton = room.querySelector('[data-action="smart"]');
   sortButton.textContent = pref.smart ? "还原" : "理牌";
   sortButton.title = pref.smart ? "恢复原顺序" : "智能理牌";
@@ -493,6 +518,7 @@ function layout() {
   sortButton.disabled = !state.game.hand.length;
   if (!state.game.hand.length) {
     hand.replaceChildren();
+    table?.update(state);
     return;
   }
   const { level, hand: original, allowed } = state.game;
@@ -507,7 +533,8 @@ function layout() {
     h = hand.clientHeight;
   const rows =
     (pref.rows === "2" ||
-      (pref.rows === "auto" && width / n < 27) ||
+      (pref.rows === "auto" &&
+        (width / n < 27 || (table?.enabled && n > 16))) ||
       width / n < 19) &&
     n > 1
       ? 2
@@ -565,6 +592,7 @@ function layout() {
       }
     });
   }
+  table?.update(state);
 }
 let lastTap;
 window.addEventListener("resize", () => {
@@ -577,6 +605,7 @@ function refreshSelection() {
     el.classList.toggle("up", yes);
     el.setAttribute("aria-pressed", yes);
   }
+  table?.update(state);
   const g = state?.game;
   const disable = (a, b) => {
     const el = room.querySelector('[data-action="' + a + '"]');
@@ -594,8 +623,44 @@ function pick(ids, initial) {
     .concat(ids.filter((c) => !initial.includes(c)));
   refreshSelection();
 }
+
+let orbit;
+const cameraOptions = [
+  ["pitch", "俯角", 22, 64, "°", 32],
+  ["yaw", "左右", -32, 32, "°", 0],
+  ["distance", "距离", 148, 235, " cm", 180],
+  ["lens", "视野", 38, 64, "°", 42],
+];
+function adjust(name, value) {
+  const [, , lo, hi] = cameraOptions.find((o) => o[0] === name);
+  pref[name] = Math.max(lo, Math.min(hi, Math.round(value)));
+}
+room.onwheel = (e) => {
+  if (!table?.enabled || panel.open) return;
+  e.preventDefault();
+  adjust("distance", pref.distance + Math.sign(e.deltaY) * 5);
+  localStorage.dtPrefs = JSON.stringify(pref);
+  table.update(state);
+};
+room.onpointerleave = () => table?.highlight(null);
+room.addEventListener("focusin", (e) =>
+  table?.highlight(e.target.closest("[data-card]")),
+);
+room.addEventListener("focusout", () => table?.highlight(null));
 room.onpointerdown = (e) => {
-  const card = e.target.closest("[data-card]");
+  if (e.target.closest("button:not([data-card]),select,nav")) return;
+  const card = table?.enabled ? table.hit(e) : e.target.closest("[data-card]");
+  if (!card && table?.enabled && e.button === 0 && e.isPrimary) {
+    orbit = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      pitch: pref.pitch,
+      yaw: pref.yaw,
+    };
+    room.setPointerCapture(e.pointerId);
+    return;
+  }
   if (!card || e.button !== 0 || !e.isPrimary) return;
   e.preventDefault();
   room.setPointerCapture(e.pointerId);
@@ -614,6 +679,14 @@ room.onpointerdown = (e) => {
   pick([+card.dataset.card], drag.initial);
 };
 room.onpointermove = (e) => {
+  if (orbit?.id === e.pointerId) {
+    adjust("pitch", orbit.pitch + ((e.clientY - orbit.y) * 70) / innerHeight);
+    adjust("yaw", orbit.yaw + ((e.clientX - orbit.x) * 75) / innerWidth);
+    table.update(state);
+    return;
+  }
+  if (!drag && e.pointerType === "mouse") table?.highlight(table.hit(e));
+
   if (!drag || drag.id !== e.pointerId) return;
   const { initial, start, items, startX, gap } = drag;
   if (Math.abs(e.clientX - startX) > gap * 0.5) drag.moved = true;
@@ -626,6 +699,10 @@ room.onpointermove = (e) => {
 // The room captures pointers for sliding, so native dblclick targets the
 // room rather than the card. Recognize a pair of unmoved taps here.
 room.onpointerup = (e) => {
+  if (orbit?.id === e.pointerId) {
+    orbit = null;
+    localStorage.dtPrefs = JSON.stringify(pref);
+  }
   if (drag?.id !== e.pointerId) return;
   const { card, moved } = drag;
   drag = null;
@@ -640,9 +717,11 @@ room.onpointerup = (e) => {
   } else lastTap = { card, time: e.timeStamp };
 };
 room.onlostpointercapture = (e) => {
+  if (orbit?.id === e.pointerId) orbit = null;
   if (drag?.id === e.pointerId) drag = null;
 };
 room.onpointercancel = () => {
+  orbit = null;
   if (drag) selected = drag.initial;
   drag = null;
   refreshSelection();
@@ -752,7 +831,7 @@ function openPanel(type) {
     h =
       select(
         "theme",
-        "乐队主题",
+        "绒布颜色",
         suitsOrder.map((s) => [s, bands[s]]),
       ) +
       select("rows", "手牌排列", [
@@ -770,12 +849,33 @@ function openPanel(type) {
         [true, "开启"],
         [false, "关闭"],
       ]) +
+      cameraOptions
+        .map(
+          ([id, label, min, max, unit]) =>
+            '<label class="lens">' +
+            label +
+            '<input type="range" min="' +
+            min +
+            '" max="' +
+            max +
+            '" data-pref="' +
+            id +
+            '" value="' +
+            pref[id] +
+            '"><span>' +
+            pref[id] +
+            unit +
+            "</span></label>",
+        )
+        .join("") +
+      btn("resetCamera", "重置视角") +
+      "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>" +
       "<p>提醒仅在本机显示，超时不会自动出牌。窄屏下优先保证牌面可读。</p>" +
       btn("credits", "素材说明", "music");
   } else if (type === "credits") {
     title = "素材说明";
     h =
-      '<p>下北泽夜景 / Guwashi · CC BY 2.0<br>川崎站东口 / Euph0956 · CC BY 4.0<br>武藏野北高校 / Itasan Returns · CC BY-SA 4.0</p><a href="/art/credits.html" target="_blank" rel="noopener">照片来源与许可</a>';
+      "<p>放课后掼蛋 · Three.js / MIT<br>三维牌桌与纸牌采用程序化建模和本地纹理。</p>";
   } else if (type === "options") {
     title = "选择配牌方式";
     h = options.map((o, j) => btn("option:" + j, o.label)).join("");
@@ -833,6 +933,14 @@ panel.onkeydown = (e) => {
       .querySelector(dialog === "chat" ? '[data-action="send"]' : "#enter")
       .click();
 };
+document.oninput = (e) => {
+  if (e.target.type !== "range") return;
+  const f = e.target.dataset.pref;
+  adjust(f, e.target.value);
+  e.target.nextElementSibling.textContent =
+    pref[f] + cameraOptions.find((o) => o[0] === f)[4];
+  table?.update(state);
+};
 document.onchange = (e) => {
   const el = e.target,
     f = el.dataset.pref;
@@ -861,7 +969,12 @@ document.onclick = async (e) => {
   }
   const [t, x] = (el.dataset.action || "").split(":"),
     j = Number(x);
-  if (t === "theme") {
+  if (t === "resetCamera") {
+    for (const [id, , , , , v] of cameraOptions) pref[id] = v;
+    theme();
+    table?.update(state);
+    openPanel("settings");
+  } else if (t === "theme") {
     pref.theme = j;
     theme();
   } else if (t === "create") {

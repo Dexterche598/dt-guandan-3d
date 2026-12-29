@@ -1,22 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+
 import { Card } from "../web/kit.js";
 import { hints } from "../web/hints.js";
 import { shapes, deal, rank } from "../src/cards.ts";
-test("Every physical card has its own ID, with 14 distinct face images", () => {
-  const images = new Set();
+test("All physical cards retain their IDs, accessible names and suit-only artwork", () => {
+  const names = new Set();
   for (let id = 0; id < 108; id++) {
     const card = Card(id, 0, { hand: true });
     assert.ok(card.includes('data-card="' + id + '"'));
-    const url = card.match(/src="([^"]+)"/)?.[1];
-    assert.equal(Boolean(url), [9, 10, 11, 13, 14].includes(rank(id)));
-    if (url) {
-      assert.ok(existsSync(new URL("../web" + url, import.meta.url)));
-      images.add(url);
-    }
+    assert.ok(!card.includes("<img"));
+    assert.equal(card.includes("J<br>O<br>K<br>E<br>R"), rank(id) > 12);
+    const label = card.match(/aria-label="([^"]+)"/)[1];
+    assert.equal(
+      label,
+      Card((id + 54) % 108, 0, { hand: true }).match(/aria-label="([^"]+)"/)[1],
+    );
+    names.add(label);
   }
-  assert.equal(images.size, 14);
+  assert.equal(names.size, 54);
 });
 test("Each number card has the correct pip count and two printed indices", () => {
   for (let id = 0; id < 108; id++) {

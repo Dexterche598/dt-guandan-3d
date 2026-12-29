@@ -37,6 +37,7 @@ async function main() {
     }
     for (const p of pages.slice(0, 4)) {
       await p.waitForSelector(".hand");
+      await p.waitForSelector("body.spatial #table");
       assert.equal(await p.locator(".hand button").count(), 27);
     }
     const observer = pages[4];

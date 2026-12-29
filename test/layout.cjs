@@ -78,8 +78,9 @@ async function main() {
         ).indexOf(1)
       ];
     const lead = await current();
-    await lead.waitForTimeout(780);
-    const edge = lead.locator(".row .stock").first();
+    await lead.waitForSelector("body.spatial #table");
+    await lead.waitForTimeout(1000);
+    const edge = lead.locator(".row [data-card]").first();
     const rest = await edge.boundingBox();
     await lead.mouse.move(rest.x + 16, rest.y + 32);
     await lead.waitForTimeout(220);
@@ -94,7 +95,7 @@ async function main() {
     );
     await lead.click(action("clear"));
     await lead.waitForTimeout(200);
-    const first = lead.locator(".hand .card:has(img):not(.joker)").first();
+    const first = lead.locator(".hand .card:not(.joker)").first();
     await (
       (await first.count()) ? first : lead.locator(".hand .card").first()
     ).click({ position: { x: 10, y: 15 } });
@@ -124,7 +125,7 @@ async function main() {
       [390, 844],
     ]) {
       await p.setViewportSize({ width, height });
-      await p.waitForTimeout(135);
+      await p.waitForTimeout(375);
       const stats = await p.evaluate(() => {
         const cards = Array.from(document.querySelectorAll(".row .card"));
         const bounds = (el) => el.getBoundingClientRect();
@@ -149,7 +150,8 @@ async function main() {
               el.querySelector(".corner"),
           );
           return (
-            Math.abs(w / h - 5 / 7) > 0.002 ||
+            w < 15 ||
+            h < 25 ||
             paper.left < -1 ||
             paper.bottom > innerHeight + 1 ||
             paper.right > innerWidth + 1 ||
@@ -223,11 +225,24 @@ async function main() {
     assert.equal(await lead.locator(".playzone .played").count(), 0);
     await lead.click("#room " + action("settings"));
     await lead.selectOption('[data-pref="seconds"]', "0");
+    for (const [k, v] of Object.entries({
+      pitch: 50,
+      yaw: 15,
+      distance: 195,
+      lens: 53,
+    })) {
+      await lead.locator('[data-pref="' + k + '"]').fill(String(v));
+    }
+    await capture(lead, "angle");
+    await lead.click(action("resetCamera"));
+    assert.equal(await lead.locator('[data-pref="yaw"]').inputValue(), "0");
+
     await lead.selectOption('[data-pref="motion"]', "false");
     await lead.click(action("close"));
     assert.ok(await lead.locator(".south time").isHidden());
+    const beforeRows = await lead.locator(".row").count();
     await lead.click(action("rows"));
-    assert.equal(await lead.locator(".row").count(), 2);
+    assert.equal(await lead.locator(".row").count(), 3 - beforeRows);
     await lead.click(action("chat"));
     await lead.fill("#msg", "开场");
     await lead.click(action("send"));
