@@ -2,7 +2,7 @@
 
 [仓库主页](https://github.com/Dexterche598/dt-guandan) · [使用说明](README.md) · [大厅](docs/lobby.png) · [桌面对局](docs/table.png) · [手机横屏](docs/table-mobile.png) · [手机竖屏](docs/table-portrait.png)
 
-> [第一人称 3D 界面交接与 B 视角概念图](docs/HANDOVER-3D.md) · 目前暂停在概念评审阶段，尚未开发。当前正式版说明见下文。
+> 本文归档原版的运维记录。三维开发已继续，先读 [开发交接](docs/HANDOVER.md)、[进度](docs/PROGRESS.md) 和 [工程约定](AGENTS.md)。下方旧版分支、美术、上线步骤不作为当前开发指令。
 
 ## 1. 接手先看
 
