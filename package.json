@@ -13,9 +13,10 @@
     "ws": "^8.18.3"
   },
   "devDependencies": {
-    "prettier": "^3",
-    "wrangler": "^4",
     "@cloudflare/workers-types": "^4",
-    "typescript": "^5"
+    "prettier": "^3",
+    "three": "0.180.0",
+    "typescript": "^5",
+    "wrangler": "^4"
   }
 }

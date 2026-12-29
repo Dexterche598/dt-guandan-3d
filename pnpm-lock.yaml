@@ -18,6 +18,9 @@ importers:
       prettier:
         specifier: ^3
         version: 3.10.3
+      three:
+        specifier: 0.180.0
+        version: 0.180.0
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -522,6 +525,9 @@ packages:
     resolution: {integrity: sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g==}
     engines: {node: '>=18'}
 
+  three@0.180.0:
+    resolution: {integrity: sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==}
+
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
@@ -955,6 +961,8 @@ snapshots:
       '@types/node': 26.6.12
 
   supports-color@10.2.2: {}
+
+  three@0.180.0: {}
 
   tslib@2.9.1:
     optional: true
