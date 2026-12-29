@@ -68,6 +68,9 @@ export function club(scene, redraw, small) {
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
   scene.environmentIntensity = 0.56;
+  const fallback = new T.Group();
+  scene.add(fallback);
+  const start = scene.children.length;
   cylinder(1.18, 0.145, -0.081, wood);
   cylinder(1.09, 0.02, -0.01, felt).receiveShadow = true;
   ring(1.07, 0.005, 0.004, gold);
@@ -88,6 +91,7 @@ export function club(scene, redraw, small) {
     stitch.setMatrixAt(i, obj.matrix);
   }
   scene.add(stitch);
+  fallback.add(...scene.children.slice(start));
 
   // Contact darkening falls off across the last few centimetres of cloth.
   const falloff = painted(512, 512, (x) => {
@@ -99,7 +103,7 @@ export function club(scene, redraw, small) {
     x.fillStyle = ramp;
     x.fillRect(0, 0, 512, 512);
   });
-  mesh(
+  const shadeCloth = mesh(
     new T.CircleGeometry(1.071, 128),
     new T.MeshBasicMaterial({
       map: falloff,
@@ -109,7 +113,8 @@ export function club(scene, redraw, small) {
     0,
     0.0001,
     0,
-  ).rotation.x = -Math.PI / 2;
+  );
+  shadeCloth.rotation.x = -Math.PI / 2;
   const logo = painted(768, 128, (x) => {
     x.fillStyle = "#e8c483";
     x.font = "bold 84px SimSun,serif";
@@ -132,10 +137,29 @@ export function club(scene, redraw, small) {
   stamp.rotation.x = -Math.PI / 2;
   stamp.name = "stamp";
   // Club room in world coordinates. Batch the book spines, shelves and wall mouldings.
+  const roomStart = scene.children.length;
   const boxes = [];
   const box = (x, y, z, w, h, d, color) =>
     boxes.push({ x, y, z, w, h, d, color });
-  mesh(new T.BoxGeometry(12, 0.1, 12), wood, 0, -0.72, 0);
+  const floorWood = wood.clone();
+  floorWood.roughness = 0.51;
+  floorWood.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+      vec2 boards = vMapUv*vec2(1.7,14.);
+      float row = floor(boards.y);
+      boards.x += fract(row*.381966);
+      float seed = fract(sin(dot(floor(boards),vec2(5.31,13.77)))*4313.);
+      vec2 seam = min(fract(boards),1.-fract(boards));
+      vec2 width = max(fwidth(boards),vec2(.001,.008));
+      vec2 joint = smoothstep(vec2(0.),width,seam);
+      diffuseColor.rgb *= texture2D(map,vMapUv+vec2(seed,.37*seed)).rgb
+        * (.79+.4*seed) * (.64+.36*joint.x*joint.y);
+    `,
+    );
+  };
+  const floor = mesh(new T.BoxGeometry(12, 0.1, 12), floorWood, 0, -0.72, 0);
   const rug = painted(768, 768, (x) => {
     x.fillStyle = "#3c1d19";
     x.fillRect(0, 0, 768, 768);
@@ -161,15 +185,17 @@ export function club(scene, redraw, small) {
       x.rotate(Math.PI / 2);
     }
   });
-  mesh(
+  const carpet = mesh(
     new T.BoxGeometry(3.87, 0.02, 3.87),
     mat(0xffffff, 0.97, { map: rug }),
     0,
     -0.65,
     0,
   );
-  cylinder(0.22, 0.64, -0.4, wood);
-  cylinder(0.51, 0.08, -0.61, wood);
+  fallback.add(
+    cylinder(0.22, 0.64, -0.4, wood),
+    cylinder(0.51, 0.08, -0.61, wood),
+  );
 
   box(0, 1, -3.5, 12, 5, 0.1, 0x301911);
   for (let j = -5; j <= 5; j++) {
@@ -261,11 +287,13 @@ export function club(scene, redraw, small) {
     mesh(new T.BoxGeometry(2.55, 0.04, 0.11), wood, 2.85, y, -2.78);
 
   const seat = chair(hide, wood, gold, small);
+  const chairs = [];
   for (const a of [0, Math.PI / 2, -Math.PI / 2]) {
     const copy = seat.clone();
     copy.position.set(-1.778 * Math.sin(a), -0.025, -1.778 * Math.cos(a));
     copy.rotation.y = a;
     scene.add(copy);
+    chairs.push(copy);
   }
   for (const [x, z, y, r] of [
     [-1.37, -1.82, 0.088, 0.154],
@@ -392,5 +420,55 @@ export function club(scene, redraw, small) {
   scene.add(wallLamp);
   mesh(new T.BoxGeometry(2.55, 0.62, 0.25), wood, 2.85, -0.81, -2.68);
   scene.fog = new T.FogExp2(0x0a0809, 0.128);
-  return felt;
+  const staticRoom = scene.children.slice(roomStart);
+  const contact = painted(128, 128, (ctx) => {
+    const shade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    shade.addColorStop(0, "#080403e6");
+    shade.addColorStop(0.46, "#08040394");
+    shade.addColorStop(1, "#08040300");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  const shade = new T.MeshBasicMaterial({
+    map: contact,
+    transparent: true,
+    depthWrite: false,
+  });
+  const patch = new T.PlaneGeometry(1.62, 1.48);
+  return {
+    felt,
+    install(asset) {
+      fallback.visible = false;
+      scene.add(asset.root, ...asset.racks);
+      this.felt = asset.felt;
+      shadeCloth.scale.setScalar(asset.radius / 1.071);
+      shadeCloth.position.y = 0.00055;
+      hide.color.set(0x603522);
+      hide.roughness = 0.45;
+      key.position.copy(asset.light.pos);
+      key.intensity = 8.55;
+      key.angle = 0.77;
+      key.penumbra = 0.94;
+      floor.position.y = -0.76 * asset.unit - 0.07;
+      carpet.position.y = floor.position.y + 0.06;
+      chairs.forEach((copy, i) => {
+        const anchor = asset.seats[[2, 3, 1][i]];
+        copy.position.copy(anchor.pos);
+        copy.rotation.y = anchor.yaw;
+        copy.scale.setScalar(1.18);
+        const foot = copy.localToWorld(new T.Vector3(0, 0, 0.28));
+        mesh(
+          patch,
+          shade,
+          foot.x,
+          carpet.position.y + 0.011,
+          foot.z,
+        ).rotation.x = -Math.PI / 2;
+      });
+      mesh(patch, shade, 0, carpet.position.y + 0.011, 0).rotation.x =
+        -Math.PI / 2;
+      asset.batchRoom(staticRoom, scene);
+      redraw();
+    },
+  };
 }

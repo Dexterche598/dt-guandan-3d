@@ -4,9 +4,7 @@ import {
   button as btn,
   tool,
   esc,
-  bands,
   cloth,
-  faceArt,
   suitsOrder,
 } from "./kit.js";
 import { hints } from "./hints.js";
@@ -33,43 +31,15 @@ let ws,
   hintIndex = 0,
   drag,
   joining = false;
-// Session-only skin. Room codes, identities and the wire format are shared.
-const encore = sessionStorage.getItem("dtEncore") === "1";
-const prefKey = encore ? "dtEncorePrefs" : "dtPrefs";
-const palette = encore ? bands : cloth;
-document.documentElement.classList.toggle("encore", encore);
-const title = home.querySelector("h1");
-let taps = [];
-function switchSkin() {
-  if (joining || !room.hidden) return;
-  if (encore) sessionStorage.removeItem("dtEncore");
-  else sessionStorage.setItem("dtEncore", "1");
-  location.reload();
-}
-function tapTitle() {
-  const now = performance.now();
-  taps = taps.filter((t) => now - t < 3000);
-  taps.push(now);
-  if (taps.length === 5) switchSkin();
-}
-title.onclick = tapTitle;
-title.onkeydown = (e) => {
-  if (!e.repeat && (e.key === "Enter" || e.key === " ")) {
-    e.preventDefault();
-    tapTitle();
-  }
-};
-if (encore) {
-  home.querySelector(".switchLabel").textContent = "乐队主题";
-  $("backToClub").hidden = false;
-  $("backToClub").onclick = switchSkin;
-}
+const prefKey = "dtPrefs";
+const palette = cloth;
 const pref = {
   theme: 0,
-  pitch: 32,
+  pitch: 38,
   yaw: 0,
-  distance: 180,
-  lens: 42,
+  distance: 184,
+  lens: 45,
+  quality: 1,
   seconds: 30,
   rows: "auto",
   smart: false,
@@ -85,7 +55,6 @@ document
 
 let table, loading;
 function loadTable() {
-  if (encore) return;
   if (!loading)
     loading = import("./table.js")
       .then(({ createTable }) => {
@@ -117,7 +86,7 @@ function theme() {
         s +
         '">' +
         "<i>" +
-        (encore ? faceArt(s + "-q") : icon(s)) +
+        icon(s) +
         "</i>" +
         icon(s) +
         "<span>" +
@@ -129,7 +98,7 @@ function theme() {
 }
 theme();
 // Let the lobby paint and remain interactive even during shader compilation.
-if (!encore) requestAnimationFrame(() => requestAnimationFrame(loadTable));
+requestAnimationFrame(() => requestAnimationFrame(loadTable));
 function note(s, tip = false) {
   $("notice").classList.toggle("sortTip", tip);
   $("notice").textContent = s;
@@ -319,7 +288,6 @@ function seat(j) {
     '">' +
     (p
       ? '<div class="portrait">' +
-        (encore ? faceArt(j + "-q") : "") +
         (p.bot
           ? '<span class="botTag" aria-label="机器人" title="机器人">AI · ' +
             difficulties[state.difficulty ?? "normal"] +
@@ -500,9 +468,7 @@ function draw(old) {
         '<div class="center playzone">' +
         (g.last
           ? '<div class="played">' +
-            g.last.cards
-              .map((c, k) => Card(c, l, { index: k, encore }))
-              .join("") +
+            g.last.cards.map((c, k) => Card(c, l, { index: k })).join("") +
             '</div><div class="lastlabel">' +
             who(g.last.seat) +
             " · " +
@@ -605,7 +571,6 @@ function layout() {
       list
         .map((c, j) =>
           Card(c, level, {
-            encore,
             hand: true,
             selected: selected.includes(c),
             allowed: allowed.includes(c),
@@ -670,10 +635,10 @@ function pick(ids, initial) {
 
 let orbit;
 const cameraOptions = [
-  ["pitch", "俯角", 22, 64, "°", 32],
+  ["pitch", "俯角", 22, 64, "°", 38],
   ["yaw", "左右", -32, 32, "°", 0],
-  ["distance", "距离", 148, 235, " cm", 180],
-  ["lens", "视野", 38, 64, "°", 42],
+  ["distance", "距离", 148, 235, "", 184],
+  ["lens", "视野", 38, 64, "°", 45],
 ];
 function adjust(name, value) {
   const [, , lo, hi] = cameraOptions.find((o) => o[0] === name);
@@ -877,7 +842,7 @@ function openPanel(type) {
     h =
       select(
         "theme",
-        encore ? "乐队主题" : "绒布颜色",
+        "绒布颜色",
         suitsOrder.map((s) => [s, palette[s]]),
       ) +
       select("rows", "手牌排列", [
@@ -895,36 +860,38 @@ function openPanel(type) {
         [true, "开启"],
         [false, "关闭"],
       ]) +
-      (encore
-        ? ""
-        : cameraOptions
-            .map(
-              ([id, label, min, max, unit]) =>
-                '<label class="lens">' +
-                label +
-                '<input type="range" min="' +
-                min +
-                '" max="' +
-                max +
-                '" data-pref="' +
-                id +
-                '" value="' +
-                pref[id] +
-                '"><span>' +
-                pref[id] +
-                unit +
-                "</span></label>",
-            )
-            .join("") +
-          btn("resetCamera", "重置视角") +
-          "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>") +
+      select("quality", "三维画质", [
+        [0, "低"],
+        [1, "中"],
+        [2, "高"],
+      ]) +
+      (cameraOptions
+        .map(
+          ([id, label, min, max, unit]) =>
+            '<label class="lens">' +
+            label +
+            '<input type="range" min="' +
+            min +
+            '" max="' +
+            max +
+            '" data-pref="' +
+            id +
+            '" value="' +
+            pref[id] +
+            '"><span>' +
+            pref[id] +
+            unit +
+            "</span></label>",
+        )
+        .join("") +
+        btn("resetCamera", "重置视角") +
+        "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>") +
       "<p>提醒仅在本机显示，超时不会自动出牌。窄屏下优先保证牌面可读。</p>" +
       btn("credits", "素材说明", "music");
   } else if (type === "credits") {
     title = "素材说明";
-    h = encore
-      ? '<a href="/art/credits.html" target="_blank" rel="noopener">照片来源与许可</a>'
-      : "<p>放课后掼蛋 · Three.js / MIT<br>三维牌桌与纸牌采用程序化建模和本地纹理。</p>";
+    h =
+      "<p>放课后掼蛋 · Three.js / MIT<br>圆桌与牌架由 Blender 制作，材质、纸牌和房间采用本地资源。</p>";
   } else if (type === "options") {
     title = "选择配牌方式";
     h = options.map((o, j) => btn("option:" + j, o.label)).join("");

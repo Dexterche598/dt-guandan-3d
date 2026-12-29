@@ -68,6 +68,8 @@ async function main() {
         .evaluateAll((nodes) => nodes.map((n) => n.dataset.card));
     const original = await ids();
     assert.equal(original.length, 27);
+    await p.waitForSelector('#table[data-furniture="walnut"]');
+    await shot("live");
     await p.locator(".row .card").first().press("Space");
     await click("smart");
     await p.waitForSelector(".packFirst");

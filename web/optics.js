@@ -17,6 +17,7 @@ export function optics(renderer, world, lens, small) {
       depthMap: { value: target.depthTexture },
       size: { value: resolution },
       focus: { value: 1.8 },
+      blur: { value: 1 },
       clip: { value: new T.Vector2(lens.near, lens.far) },
     },
     depthWrite: false,
@@ -29,11 +30,11 @@ export function optics(renderer, world, lens, small) {
     varying vec2 tex;
     uniform sampler2D colorMap, depthMap;
     uniform vec2 size,clip;
-    uniform float focus;
+    uniform float focus,blur;
     void main(){
       float depth=texture2D(depthMap,tex).x;
       float dist=clip.x*clip.y/(clip.y-depth*(clip.y-clip.x));
-      float coc=smoothstep(.93,2.75,dist-focus);
+      float coc=blur*smoothstep(.93,2.75,dist-focus);
       vec3 col=texture2D(colorMap,tex).rgb;
       if(coc>.03){
         vec2 radius=vec2(size.y/size.x,1.)*coc*.006;
@@ -60,6 +61,18 @@ export function optics(renderer, world, lens, small) {
   }
   return {
     refresh,
+    setQuality(quality) {
+      const samples =
+        small || quality === 0
+          ? 0
+          : Math.min(quality === 2 ? 4 : 2, renderer.capabilities.maxSamples);
+      if (samples !== target.samples) {
+        target.dispose();
+        target.samples = samples;
+      }
+      material.uniforms.blur.value = quality === 0 ? 0 : 1;
+      refresh();
+    },
     draw() {
       if (dirty) {
         renderer.getDrawingBufferSize(resolution);

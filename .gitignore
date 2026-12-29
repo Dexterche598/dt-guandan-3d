@@ -5,3 +5,6 @@ node_modules/
 .env*
 dist/
 *.log
+.pnpm-store/
+*.blend[0-9]*
+__pycache__/

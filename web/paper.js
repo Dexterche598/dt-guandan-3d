@@ -26,7 +26,6 @@ export function sheet(bend) {
     border = [];
   const g = new T.BufferGeometry();
   for (let side = 0; side < 2; side++) {
-    const start = indices.length;
     for (let j = 0; j <= ny; j++) {
       const t = j / ny,
         v = 0.5 - 0.5 * Math.cos(t * Math.PI),
@@ -53,13 +52,11 @@ export function sheet(bend) {
           );
       }
     }
-    g.addGroup(start, indices.length - start, side);
   }
   for (let j = 0; j < ny; j++) border.push(j * stride);
   for (let i = 0; i < nx; i++) border.push(ny * stride + i);
   for (let j = ny; j > 0; j--) border.push(j * stride + nx);
   for (let i = nx; i > 0; i--) border.push(i);
-  const start = indices.length;
   for (const a of border) {
     for (const k of [a, a + count]) {
       points.push(...points.slice(k * 3, k * 3 + 3));
@@ -71,7 +68,12 @@ export function sheet(bend) {
       b = count * 2 + ((i + 1) % border.length) * 2;
     indices.push(a, a + 1, b, b, a + 1, b + 1);
   }
-  g.addGroup(start, indices.length - start, 2);
+  // Each triangle has a single surface. Keeping the three surfaces in one
+  // draw also avoids three submissions per card in the shadow pass.
+  const surface = new Uint8Array(points.length / 3);
+  surface.fill(1, count, count * 2);
+  surface.fill(2, count * 2);
+  g.setAttribute("surface", new T.BufferAttribute(surface, 1));
   g.setIndex(indices);
   g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
@@ -95,6 +97,38 @@ export function sheet(bend) {
     g.morphAttributes.normal = [curled.attributes.normal];
   }
   return g;
+}
+
+export function paperMaterial(map, back) {
+  const material = new T.MeshStandardMaterial({ map, roughness: 0.72 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.cardBack = { value: back };
+    shader.vertexShader =
+      "attribute float surface; varying float stock;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nstock=surface;",
+      );
+    shader.fragmentShader =
+      "uniform sampler2D cardBack; varying float stock;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+        vec4 face = texture2D(map, vMapUv);
+        vec4 reversePrint = texture2D(cardBack, vMapUv);
+        diffuseColor *= stock < .5 ? face : stock < 1.5 ? reversePrint : vec4(.63,.485,.31,1.);
+      `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+        #include <roughnessmap_fragment>
+        if(stock > .5) roughnessFactor = stock < 1.5 ? .57 : .84;
+      `,
+        );
+  };
+  return material;
 }
 // Generate the stock only once. Reuse the same fibres across reprints,
 // including a card moving from a hidden position to the end of the fan.
@@ -120,8 +154,9 @@ function paperStock(w, h) {
   ctx.putImageData(pixels, 0, 0);
   return stock;
 }
-const paths = suits.map((s) => new Path2D(s));
+let paths;
 export function printCard(c, l, band, eligible, slim = false, covered = false) {
+  paths ??= suits.map((s) => new Path2D(s));
   return painted(320, 448, (ctx, w, h) => {
     const r = rank(c),
       s = suit(c),

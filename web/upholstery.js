@@ -11,7 +11,7 @@ export function chair(hide, wood, brass, small) {
     return obj;
   }
   const leather = hide.clone();
-  leather.color.set(0x51281d);
+  leather.color.set(0x743b26);
   leather.roughness = 0.42;
   leather.vertexColors = true;
   const across = small ? 64 : 112,
@@ -103,8 +103,52 @@ export function chair(hide, wood, brass, small) {
   }
   back.computeVertexNormals();
   part(back, hide, 0, 0.1, -0.04);
-  const pillow = new T.SphereGeometry(1, 32, 20);
-  part(pillow, hide, 0, -0.211, 0.267).scale.set(0.375, 0.105, 0.33);
+  // Rounded, boxed upholstery with a small depression under the sitter.
+  function cushion(power, sag) {
+    const shell = new T.SphereGeometry(1, 40, 24);
+    const xyz = shell.attributes.position;
+    const soften = (x) => Math.sign(x) * Math.pow(Math.abs(x), power);
+    for (let i = 0; i < xyz.count; i++) {
+      const x = soften(xyz.getX(i)),
+        z = soften(xyz.getZ(i)),
+        y = soften(xyz.getY(i));
+      xyz.setXYZ(
+        i,
+        x,
+        y - Math.max(0, y) * sag * Math.exp(-3 * (x * x + z * z)),
+        z,
+      );
+    }
+    shell.computeVertexNormals();
+    return shell;
+  }
+  const pillow = cushion(0.57, 0);
+  const seatHide = leather.clone();
+  seatHide.vertexColors = false;
+  part(cushion(0.46, 0.17), seatHide, 0, -0.208, 0.282).scale.set(
+    0.369,
+    0.093,
+    0.308,
+  );
+  part(pillow, wood, 0, -0.305, 0.28).scale.set(0.36, 0.045, 0.304);
+  const leg = new T.LatheGeometry(
+    [
+      [0.022, -0.666],
+      [0.026, -0.653],
+      [0.026, -0.635],
+      [0.021, -0.628],
+      [0.026, -0.49],
+      [0.031, -0.456],
+      [0.044, -0.431],
+      [0.045, -0.404],
+      [0.038, -0.397],
+      [0.039, -0.38],
+      [0.048, -0.371],
+      [0.048, -0.308],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    16,
+  );
+  const cap = new T.CylinderGeometry(0.027, 0.025, 0.022, 16);
   for (const side of [-1, 1]) {
     part(pillow, hide, side * 0.348, -0.075, 0.278).scale.set(
       0.076,
@@ -112,14 +156,10 @@ export function chair(hide, wood, brass, small) {
       0.282,
     );
     part(pillow, hide, side * 0.35, 0.027, 0.283).scale.set(0.081, 0.07, 0.286);
-    for (const d of [0.074, 0.44])
-      part(
-        new T.CylinderGeometry(0.04, 0.024, 0.412, 12),
-        wood,
-        side * 0.253,
-        -0.46,
-        d,
-      );
+    for (const d of [0.074, 0.487]) {
+      part(leg, wood, side * 0.27, 0, d);
+      part(cap, brass, side * 0.27, -0.655, d);
+    }
   }
   return group;
 }

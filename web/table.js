@@ -1,7 +1,8 @@
 import * as T from "./three-module.js";
-import { sheet, printCard, reverse } from "./paper.js";
+import { sheet, printCard, reverse, paperMaterial } from "./paper.js";
 import { optics } from "./optics.js";
 import { club } from "./club.js";
+import { loadFurniture } from "./furniture.js";
 
 const radians = T.MathUtils.degToRad;
 const V = T.Vector3,
@@ -23,6 +24,8 @@ export function createTable(room, pref, relayout) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.autoClear = false;
+  const measure = sessionStorage.dtMetrics === "1";
+  if (measure) renderer.info.autoReset = false;
   const world = new T.Scene(),
     camera = new T.PerspectiveCamera(45, 1, 0.035, 15);
   // The player's fan lives in eye space so changing the table lens never
@@ -43,8 +46,8 @@ export function createTable(room, pref, relayout) {
     fill,
     new T.HemisphereLight(0xfff8ea, 0xf6d4b1, 1.04),
   );
-  const edge = new T.MeshStandardMaterial({ color: 0xcfb997, roughness: 0.84 });
-  const back = new T.MeshStandardMaterial({ map: reverse(), roughness: 0.57 });
+  const backPrint = reverse();
+  const back = paperMaterial(backPrint, backPrint);
   const flat = sheet(0.014),
     curves = [sheet(0.86), sheet(0.94), sheet(1.03)];
   const prints = new Map(),
@@ -57,8 +60,10 @@ export function createTable(room, pref, relayout) {
     current,
     enabled = true;
   const background = optics(renderer, world, camera, small);
-  let viewKey = "";
-  const felt = club(
+  let viewKey = "",
+    quality;
+  let furniture;
+  const interior = club(
     world,
     () => {
       background.refresh();
@@ -67,6 +72,20 @@ export function createTable(room, pref, relayout) {
     small,
   );
   document.body.prepend(canvas);
+  canvas.dataset.furniture = "loading";
+  loadFurniture().then(
+    (asset) => {
+      interior.install(asset);
+      furniture = asset;
+      viewKey = "";
+      canvas.dataset.furniture = "walnut";
+      update(current);
+    },
+    (error) => {
+      canvas.dataset.furniture = "fallback";
+      console.warn("Using procedural table", error);
+    },
+  );
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     enabled = false;
@@ -84,6 +103,7 @@ export function createTable(room, pref, relayout) {
   function render(now) {
     frame = 0;
     if (!enabled) return;
+    if (measure) renderer.info.reset();
     for (const [id, a] of actors) {
       const { mesh, from, to, begin, duration, flip, exit, arc } = a;
       if (a.resting) continue;
@@ -114,16 +134,31 @@ export function createTable(room, pref, relayout) {
       renderer.clearDepth();
       renderer.render(fan, eye);
     }
+    if (measure)
+      canvas.dispatchEvent(
+        new CustomEvent("tableframe", {
+          detail: {
+            time: now,
+            calls: renderer.info.render.calls,
+            triangles: renderer.info.render.triangles,
+          },
+        }),
+      );
   }
   function lens() {
-    if (w !== innerWidth || h !== innerHeight) {
+    if (w !== innerWidth || h !== innerHeight || quality !== pref.quality) {
+      quality = pref.quality;
+      renderer.shadowMap.enabled = quality !== 0;
+      background.setQuality(quality);
       w = innerWidth;
       h = innerHeight;
       renderer.setPixelRatio(
         Math.min(
           devicePixelRatio,
-          small ? 1.5 : 2,
-          Math.sqrt(3300000 / (w * h)),
+          quality === 0 ? 1 : small ? 1.5 : 2,
+          Math.sqrt(
+            ([1550000, 3300000, 6000000][quality] ?? 3300000) / (w * h),
+          ),
         ),
       );
       renderer.setSize(w, h, false);
@@ -150,6 +185,7 @@ export function createTable(room, pref, relayout) {
     const next = [
       w,
       h,
+      quality,
       room.hidden,
       pref.pitch,
       pref.yaw,
@@ -161,13 +197,22 @@ export function createTable(room, pref, relayout) {
     viewKey = next;
     background.refresh();
     const lobby = room.hidden;
-    const pitch = radians(lobby ? 24 : pref.pitch),
-      yaw = radians(lobby ? -12 : pref.yaw),
-      distance = lobby ? 1.91 : pref.distance / 100;
-    world.getObjectByName("stamp").visible = !lobby;
+    const base = furniture?.camera;
+    const pitch = lobby
+      ? radians(24)
+      : base
+        ? Math.asin(base.pos.y / base.pos.length()) + radians(pref.pitch - 38)
+        : radians(pref.pitch);
+    const yaw = radians(lobby ? -12 : pref.yaw) + (base?.yaw ?? 0),
+      distance = lobby
+        ? 1.91
+        : base
+          ? (base.pos.length() * pref.distance) / 184
+          : pref.distance / 100;
+    world.getObjectByName("stamp").visible = !lobby && !furniture;
     key.target.position.y = lobby ? 0 : -h * 0.34;
     camera.aspect = w / h;
-    camera.fov = lobby ? 40 : pref.lens;
+    camera.fov = lobby ? 40 : (base?.fov ?? 45) + pref.lens - 45;
     const horizontal = Math.cos(pitch) * distance;
     camera.position.set(
       horizontal * Math.sin(yaw),
@@ -178,12 +223,15 @@ export function createTable(room, pref, relayout) {
     // Optical shift reserves the lower part of the frame for the fan.
     camera.setViewOffset(w, h, 0, h * (w < h ? 0.065 : 0.066), w, h);
     camera.updateMatrixWorld();
-    felt.color.set([0x164a42, 0x672535, 0x244766, 0x473552][pref.theme]);
+    interior.felt.color.set(
+      [0x155946, 0x842c45, 0x2a6084, 0x674967][pref.theme],
+    );
   }
   function tablePoint(x, y) {
     ray.setFromCamera(new T.Vector2(x, y), camera);
     const p = ray.ray.intersectPlane(plane, new V());
-    return p ? p.clampLength(0, 0.89) : new V(0, 0, -0.86);
+    const limit = furniture ? furniture.radius * 0.87 : 0.89;
+    return p ? p.clampLength(0, limit) : new V(0, 0, -limit);
   }
   function pose(mesh) {
     return {
@@ -249,26 +297,37 @@ export function createTable(room, pref, relayout) {
       if (!prints.has(print))
         prints.set(
           print,
-          new T.MeshStandardMaterial({
-            map: printCard(c, level, band, eligible, slim, covered),
-            roughness: 0.72,
-          }),
+          paperMaterial(
+            printCard(c, level, band, eligible, slim, covered),
+            backPrint,
+          ),
         );
       face = prints.get(print);
     }
-    const mesh = actors.get(id)?.mesh || new T.Mesh(geo, [face, back, edge]);
+    const mesh = actors.get(id)?.mesh || new T.Mesh(geo, face);
     mesh.geometry = geo;
-    if (geo === flat && mesh.material[0] !== face) background.refresh();
-    mesh.material[0] = face;
+    if (geo === flat && mesh.material !== face) background.refresh();
+    mesh.material = face;
     mesh.castShadow = mesh.receiveShadow = true;
     const parent = geo === flat ? world : fan;
     if (mesh.parent !== parent) parent.add(mesh);
     return mesh;
   }
-  function tableCard(id, c, x, z, y, angle, size, origin, level) {
+  function tableCard(
+    id,
+    c,
+    x,
+    z,
+    y,
+    angle,
+    size,
+    origin,
+    level,
+    tilt = -pi / 2,
+  ) {
     const mesh = paper(id, flat, c, level);
     const q = new T.Quaternion().setFromEuler(
-      new T.Euler(-pi / 2, angle, 0, "YXZ"),
+      new T.Euler(tilt, angle, 0, "YXZ"),
     );
     const pos = new V(x, y, z).add(
       new V(-0.37, 0.54, 0).applyQuaternion(q).multiplyScalar(size),
@@ -318,15 +377,52 @@ export function createTable(room, pref, relayout) {
     if (room.hidden) preview();
     const g = state?.game,
       active = g && g.turn >= 0;
-    const seats = [
-      tablePoint(0, -0.61),
-      tablePoint(0.78, 0.31),
-      tablePoint(0, w < h ? 0.59 : 0.55),
-      tablePoint(-0.78, 0.31),
-    ];
+    const seats = furniture
+      ? furniture.hands.map(({ pos }, index) => {
+          // Keep racks near their authored seats, sliding inward when the lens
+          // or portrait crop would put a card outside the visible play surface.
+          const p = pos.clone().applyAxisAngle(world.up, radians(pref.yaw));
+          const ndc = p.clone().project(camera);
+          const side = index % 2;
+          const x = side
+            ? Math.sign(ndc.x) * clamp(Math.abs(ndc.x), 0.52, 0.74)
+            : 0;
+          const y = side
+            ? w <= h
+              ? 0.37
+              : clamp(ndc.y, 0.28, 0.34)
+            : index === 2
+              ? clamp(ndc.y, w <= h ? 0.56 : 0.38, 0.58)
+              : -0.62;
+          return tablePoint(x, y).clampLength(0, furniture.radius * 0.8);
+        })
+      : [
+          tablePoint(0, -0.61),
+          tablePoint(0.78, 0.31),
+          tablePoint(0, w < h ? 0.59 : 0.55),
+          tablePoint(-0.78, 0.31),
+        ];
     const scale =
       Math.min(1, (w / h) * 1.12) *
       Math.min(1.32, (Math.tan(radians(pref.lens / 2)) * pref.distance) / 85);
+    if (furniture) {
+      const visible = active
+        ? state.players
+            .map((_, i) => i)
+            .filter((i) => i !== state.me && !g.order.includes(i))
+            .map((i) => (i - Math.max(state.me, 0) + 4) % 4)
+        : [];
+      furniture.racks.forEach((rack, index) => {
+        const show = visible.includes(index);
+        if (show !== rack.visible) background.refresh();
+        rack.visible = show;
+        if (!show) return;
+        rack.position.copy(seats[index]);
+        rack.position.y = 0.0008;
+        rack.rotation.y = furniture.hands[index].yaw + radians(pref.yaw);
+        rack.scale.setScalar(furniture.unit * scale);
+      });
+    }
     if (active) {
       // Keep each label close to the projected seat when the camera pulls back.
       for (const [index, side] of [
@@ -343,20 +439,24 @@ export function createTable(room, pref, relayout) {
         if (i === state.me || g.order.includes(i)) return;
         const index = (i - Math.max(state.me, 0) + 4) % 4;
         const p = seats[index],
-          angle = (-index * pi) / 2 + radians(pref.yaw) * 0.68;
+          rack = furniture?.racks[index],
+          angle =
+            rack?.rotation.y ?? (-index * pi) / 2 + radians(pref.yaw) * 0.68;
         const count = Math.min(3, g.remaining[i] ?? 3);
         for (let j = 0; j < count; j++) {
-          const dx = (j - (count - 1) / 2) * 0.041 * scale;
+          const dx = (j - (count - 1) / 2) * 0.054 * scale;
+          const dz = rack ? (0.002 * (j - 1) - 0.026) * scale : 0;
           tableCard(
             "seat" + index + "-" + j,
             null,
-            p.x + dx * Math.cos(angle),
-            p.z - dx * Math.sin(angle),
-            0.003 + 0.002 * j,
-            angle + 0.15 * (1 - j),
-            0.123 * scale,
+            p.x + dx * Math.cos(angle) + dz * Math.sin(angle),
+            p.z - dx * Math.sin(angle) + dz * Math.cos(angle),
+            rack ? 0.084 * scale : 0.003 + 0.002 * j,
+            rack ? angle : angle + 0.15 * (1 - j),
+            (rack ? 0.108 : 0.123) * scale,
             null,
             g.level,
+            rack ? -0.35 : -pi / 2,
           );
         }
       });
@@ -364,7 +464,10 @@ export function createTable(room, pref, relayout) {
         const ids = g.last.cards,
           n = ids.length;
         const size = Math.min(0.188, 1.14 / (1 + 0.39 * (n - 1))) * scale;
-        const yaw = radians(pref.yaw) * 0.7;
+        const area =
+          furniture?.plays[(g.last.seat - Math.max(0, state.me) + 4) % 4];
+        const yaw =
+          radians(pref.yaw) * 0.7 + (area ? 0.045 * Math.sin(area.yaw) : 0);
         ids.forEach((c, i) => {
           const prev = actors.get("hand" + c);
           const offset = i - (n - 1) / 2;
@@ -383,8 +486,10 @@ export function createTable(room, pref, relayout) {
           tableCard(
             "last" + c,
             c,
-            offset * size * 0.41 * Math.cos(yaw),
-            -offset * size * 0.41 * Math.sin(yaw) + Math.sin(i * 5) * 0.008,
+            (area?.pos.x ?? 0) + offset * size * 0.41 * Math.cos(yaw),
+            (area?.pos.z ?? 0) -
+              offset * size * 0.41 * Math.sin(yaw) +
+              Math.sin(i * 5) * 0.008,
             0.002 + i * 0.0016,
             yaw - 0.1 * Math.sin(i * 13 + 1) - offset * 0.025,
             size,
@@ -466,8 +571,13 @@ export function createTable(room, pref, relayout) {
             size: size * factor,
             flex: up ? 0.54 : over ? 0.29 : 0,
           };
+          const deal = furniture?.hands[0].pos.clone().project(camera);
           const origin = {
-            pos: new V(0, h * 0.08, -f * 0.24),
+            pos: new V(
+              0,
+              h * (deal ? clamp(deal.y / 2, -0.35, 0.08) : 0.08),
+              -f * 0.24,
+            ),
             q: new T.Quaternion(),
             size: size * 0.39,
           };
@@ -512,7 +622,7 @@ export function createTable(room, pref, relayout) {
         actors.delete(id);
       }
     }
-    const used = new Set([...actors.values()].map((a) => a.mesh.material[0]));
+    const used = new Set([...actors.values()].map((a) => a.mesh.material));
     for (const [id, m] of prints)
       if (!used.has(m)) {
         m.map.dispose();

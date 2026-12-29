@@ -4,6 +4,30 @@ const { chromium } = require("playwright");
   try {
     const p = await b.newPage({ viewport: { width: 1440, height: 810 } });
     const errors = [];
+    const fallback = !!process.env.DT_FALLBACK;
+    if (fallback)
+      await p.route("**/*.glb", (route) =>
+        route.fulfill({ body: "corrupt glb" }),
+      );
+    const ready = () =>
+      p.waitForSelector(
+        'body.spatial #table[data-furniture="' +
+          (fallback ? "fallback" : "walnut") +
+          '"]',
+      );
+    p.on("console", (m) => {
+      if (m.type() === "error") errors.push(Error(m.text()));
+    });
+    await p.addInitScript(() => {
+      sessionStorage.dtMetrics = "1";
+      window.frames3D = [];
+      window.addEventListener(
+        "tableframe",
+        (e) => window.frames3D.push(e.detail),
+        true,
+      );
+    });
+    let socket, fixture;
     p.on("pageerror", (e) => errors.push(e));
     await p.route("**/api/create", (route) =>
       route.fulfill({ body: "123456" }),
@@ -43,12 +67,19 @@ const { chromium } = require("playwright");
             },
           },
         };
+        socket = ws;
+        fixture = r;
         ws.send(JSON.stringify(r));
       }),
     );
     await p.goto(process.env.DT_URL || "http://127.0.0.1:8788");
+    await ready();
+    if (process.env.DT_SHOTS) {
+      await p.waitForTimeout(900);
+      await p.screenshot({ path: process.env.DT_SHOTS + "/lobby.png" });
+    }
     await p.click("#create");
-    await p.waitForSelector("body.spatial #table");
+    await ready();
     const snap = async (n) => {
       await p.waitForTimeout(1100);
       if (process.env.DT_SHOTS)
@@ -62,15 +93,26 @@ const { chromium } = require("playwright");
       });
     });
     await p.reload();
-    await p.waitForSelector("body.spatial #table");
+    await ready();
     await p.waitForTimeout(650);
     for (const [width, height] of [
+      [1920, 1080],
+      [2560, 1440],
+      [1366, 768],
+      [1280, 720],
+      [844, 390],
       [390, 844],
       [568, 320],
       [1440, 810],
     ]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(350);
+      if (process.env.DT_SHOTS && [390, 844, 1920].includes(width))
+        await snap("w" + width);
+      const rows = await p
+        .locator(".hand .row")
+        .evaluateAll((rows) => rows.map((row) => row.children.length));
+      if (rows.join() !== "14,13") throw Error("Layout " + rows);
       const nodes = p.locator(".hand [data-card]");
       for (let i = 0; i < 27; i++) {
         const el = nodes.nth(i),
@@ -104,7 +146,87 @@ const { chromium } = require("playwright");
       await p.click("[data-action=close]");
       await snap(n);
     }
+    await p.click("[data-action=clear]");
+    const original = fixture.game.hand;
+    for (const count of [20, 16, 10, 5, 1, 27]) {
+      fixture.game.hand = original.slice(0, count);
+      fixture.v++;
+      socket.send(JSON.stringify(fixture));
+      await p.waitForFunction(
+        (n) => document.querySelectorAll(".hand [data-card]").length === n,
+        count,
+      );
+      await p.waitForTimeout(250);
+      const first = p.locator(".hand [data-card]").first();
+      const r = await first.boundingBox();
+      await p.mouse.click(r.x + 14, r.y + 20);
+      if ((await first.getAttribute("aria-pressed")) !== "true")
+        throw Error("Partial " + count);
+      await p.click("[data-action=clear]");
+    }
+    await p.click("#room [data-action=settings]");
+    await p.click("[data-action=resetCamera]");
+    await p.click("[data-action=close]");
+    await p.setViewportSize({ width: 1920, height: 1080 });
+    await p.waitForTimeout(500);
+    await p.mouse.move(700, 430);
+    await p.mouse.down();
+    await p.evaluate(() => (window.frames3D = []));
+    await p.mouse.move(1000, 490, { steps: 60 });
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    console.log(
+      "orbit",
+      await p.evaluate(() => {
+        const frames = window.frames3D,
+          n = frames.length;
+        const ms = (frames.at(-1).time - frames[0].time) / (n - 1);
+        const gl = document.querySelector("#table").getContext("webgl2");
+        const gpu = gl.getExtension("WEBGL_debug_renderer_info");
+        return {
+          n,
+          ms,
+          fps: 1000 / ms,
+          gpu: gpu && gl.getParameter(gpu.UNMASKED_RENDERER_WEBGL),
+          calls: Math.max(...frames.map((f) => f.calls)),
+          tris: Math.max(...frames.map((f) => f.triangles)),
+          load: performance
+            .getEntriesByType("resource")
+            .find((e) => e.name.endsWith(".glb"))?.duration,
+        };
+      }),
+    );
+    await p.click("#room [data-action=settings]");
+    await p.click("[data-action=resetCamera]");
+    for (const q of ["0", "2", "1"]) {
+      await p.selectOption('[data-pref="quality"]', q);
+      await p.waitForTimeout(350);
+      const pixels = await p
+        .locator("#table")
+        .evaluate((c) => c.width * c.height);
+      if ((q === "0") !== pixels < 1600000) throw Error("Quality " + q);
+      if (q === "0") {
+        await p.click("[data-action=close]");
+        await snap("economy");
+        await p.click("#room [data-action=settings]");
+      }
+    }
+    await p.click("[data-action=close]");
+    // WebGL restoration should keep the current deal and the same physical cards.
+    await p.evaluate(() => {
+      const gl = document.querySelector("#table").getContext("webgl2");
+      window.loss = gl.getExtension("WEBGL_lose_context");
+      window.loss.loseContext();
+    });
+    await p.waitForSelector("body:not(.spatial) .hand");
+    await p.waitForTimeout(250);
+    await p.evaluate(() => window.loss.restoreContext());
+    await ready();
+    await p.waitForTimeout(450);
+    if ((await p.locator(".hand [data-card]").count()) !== 27)
+      throw Error("Restoration");
     if (errors.length) throw errors[0];
+    console.log("OK", fallback ? "fallback" : "GLB", "hands, cameras, orbit");
   } finally {
     await b.close();
   }

@@ -1,6 +1,6 @@
 // Local and LAN development adapter. Node 24+, no cloud credentials.
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocketServer } from "ws";
 import {
@@ -67,8 +67,9 @@ export function server(file = "dt.sqlite") {
       }[path] ||
       (/^\/[a-z-]+\.js$/.test(path)
         ? "text/javascript"
-        : /^\/art\/[a-z0-9_-]+\.(webp|jpg|png|svg|woff2)$/.test(path)
+        : /^\/art\/[a-z0-9_-]+\.(webp|jpg|png|svg|woff2|glb)$/.test(path)
           ? {
+              glb: "model/gltf-binary",
               jpg: "image/jpeg",
               webp: "image/webp",
               png: "image/png",
@@ -80,19 +81,23 @@ export function server(file = "dt.sqlite") {
       res.writeHead(404).end();
       return;
     }
-    res.setHeader("Content-Type", mime + "; charset=utf-8");
-    try {
-      res.end(
-        readFileSync(
-          new URL(
-            "../web/" + (path === "/" ? "index.html" : path.slice(1)),
-            import.meta.url,
-          ),
-        ),
-      );
-    } catch {
-      res.writeHead(404).end();
-    }
+    res.setHeader(
+      "Content-Type",
+      mime.startsWith("text/") ? mime + "; charset=utf-8" : mime,
+    );
+    // Stream large GLBs without blocking WS turns or buffering a copy per seat.
+    const file = createReadStream(
+      new URL(
+        "../web/" + (path === "/" ? "index.html" : path.slice(1)),
+        import.meta.url,
+      ),
+    );
+    file.on("error", () => {
+      if (res.headersSent) res.destroy();
+      else res.writeHead(404).end();
+    });
+    res.on("close", () => file.destroy());
+    file.pipe(res);
   });
   http.on("upgrade", (req, sock, head) => {
     const k = /^\/ws\/(\d{6})$/.exec(req.url)?.[1];

@@ -1,4 +1,4 @@
-// Verify the hidden skin stays local to the tab, including in a mixed room.
+// Old skin preferences must not reactivate portraits. Exercise 2D / GLB mixed play.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 (async () => {
@@ -25,16 +25,18 @@ const assert = require("node:assert/strict");
         .locator('[data-action="' + a + '"]')
         .first()
         .click();
+    await p.addInitScript(() => (sessionStorage.dtEncore = "1"));
     await p.goto(base);
     await p.waitForSelector("body.spatial #table");
     await shot("club-mobile");
     assert.equal(await p.locator("#home img.art").count(), 0);
     for (let i = 0; i < 5; i++) await p.locator("h1").tap();
-    await p.waitForSelector(".encore #backToClub");
+    assert.equal(await p.locator(".encore,#backToClub").count(), 0);
     await act(p, "theme:2");
-    await shot("classic-mobile");
+    await p.route("**/table.js", (route) => route.abort());
+    await shot("club-theme");
     await p.reload();
-    await p.waitForSelector(".encore #backToClub");
+    await p.getByText(/兼容牌桌/).waitFor();
     assert.equal(await p.locator("body").getAttribute("data-theme"), "2");
     assert.equal(await p.locator("#table").count(), 0);
     const q = await browser.newPage();
@@ -47,7 +49,7 @@ const assert = require("node:assert/strict");
     const invite = q.url();
     await p.goto(invite);
     await act(p, "enter");
-    await p.waitForSelector("#room .player:not(.vacant) .portrait img");
+    await p.waitForSelector("#room nav");
     await q.locator(".player:not(.vacant)").nth(1).waitFor();
     await act(q, "bots");
     await act(q, "fillBots");
@@ -61,13 +63,17 @@ const assert = require("node:assert/strict");
     assert.equal(await q.locator(".hand button").count(), 27);
     assert.equal(await p.locator("#table").count(), 0);
     assert.equal(await q.locator("#room img.art").count(), 0);
-    await shot("classic-play");
+    await shot("compatibility");
+    assert.equal(await p.locator("img.art").count(), 0);
+    await p.unroute("**/table.js");
     await p.goto(base);
-    await p.click("#backToClub");
+    await p.waitForSelector('#table[data-furniture="walnut"]');
     await p.waitForSelector("body.spatial #table");
     assert.equal(await p.locator(".encore").count(), 0);
     assert.deepEqual(errors, []);
-    console.log("OK: default 3D, five taps, themes, mixed room, return to 3D");
+    console.log(
+      "OK: portraits disabled, theme persistence, compatible and GLB clients in one room",
+    );
   } finally {
     await browser.close();
   }
