@@ -12,7 +12,7 @@ import {
   project,
   processMessage,
 } from "./room.ts";
-export function server(file = "dt.sqlite") {
+export function server(file = "dt.sqlite", { client = false } = {}) {
   const db = new DatabaseSync(file);
   db.exec(
     "CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, data TEXT, updated INTEGER)",
@@ -63,20 +63,26 @@ export function server(file = "dt.sqlite") {
         "/": "text/html",
         "/index.html": "text/html",
         "/art/credits.html": "text/html",
+        "/licenses.md": client ? "text/plain" : null,
+        "/three-license.txt": client ? "text/plain" : null,
         "/style.css": "text/css",
       }[path] ||
-      (/^\/[a-z-]+\.js$/.test(path)
-        ? "text/javascript"
-        : /^\/art\/[a-z0-9_-]+\.(webp|jpg|png|svg|woff2|glb)$/.test(path)
-          ? {
-              glb: "model/gltf-binary",
-              jpg: "image/jpeg",
-              webp: "image/webp",
-              png: "image/png",
-              svg: "image/svg+xml",
-              woff2: "font/woff2",
-            }[path.split(".").pop()]
-          : null);
+      (client && /^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(path)
+        ? path.endsWith(".css")
+          ? "text/css"
+          : "text/javascript"
+        : !client && /^\/[a-z-]+\.js$/.test(path)
+          ? "text/javascript"
+          : /^\/art\/[a-z0-9_-]+\.(webp|jpg|png|svg|woff2|glb)$/.test(path)
+            ? {
+                glb: "model/gltf-binary",
+                jpg: "image/jpeg",
+                webp: "image/webp",
+                png: "image/png",
+                svg: "image/svg+xml",
+                woff2: "font/woff2",
+              }[path.split(".").pop()]
+            : null);
     if (!mime || typeof mime !== "string") {
       res.writeHead(404).end();
       return;
@@ -88,7 +94,8 @@ export function server(file = "dt.sqlite") {
     // Stream large GLBs without blocking WS turns or buffering a copy per seat.
     const file = createReadStream(
       new URL(
-        "../web/" + (path === "/" ? "index.html" : path.slice(1)),
+        (client ? "../dist/client/" : "../web/") +
+          (path === "/" ? "index.html" : path.slice(1)),
         import.meta.url,
       ),
     );
@@ -162,7 +169,9 @@ export function server(file = "dt.sqlite") {
 if (import.meta.main) {
   const port = Number(process.env.PORT || 8788),
     host = process.env.HOST || "127.0.0.1";
-  server().listen(port, host, () =>
-    console.log("放课后掼蛋 http://" + host + ":" + port),
+  server("dt.sqlite", { client: process.argv.includes("--client") }).listen(
+    port,
+    host,
+    () => console.log("放课后掼蛋 http://" + host + ":" + port),
   );
 }

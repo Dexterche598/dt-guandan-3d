@@ -13,7 +13,7 @@ const clamp = T.MathUtils.clamp;
 const plane = new T.Plane(new V(0, 1, 0), 0);
 const ray = new T.Raycaster();
 
-export function createTable(room, pref, relayout) {
+export function createTable(room, pref, relayout, lobby) {
   const canvas = document.createElement("canvas");
   canvas.id = "table";
   canvas.setAttribute("aria-hidden", "true");
@@ -79,7 +79,7 @@ export function createTable(room, pref, relayout) {
     small,
   );
   document.body.prepend(canvas);
-  const tour = roomTour(() => update(current));
+  const tour = roomTour(() => update(current), lobby);
   canvas.dataset.furniture = "loading";
   canvas.dataset.salon = "loading";
   loadFurniture().then(
@@ -201,6 +201,8 @@ export function createTable(room, pref, relayout) {
             time: now,
             calls: renderer.info.render.calls,
             triangles: renderer.info.render.triangles,
+            geometries: renderer.info.memory.geometries,
+            textures: renderer.info.memory.textures,
           },
         }),
       );

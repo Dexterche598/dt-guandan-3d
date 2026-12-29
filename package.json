@@ -6,7 +6,11 @@
     "start": "node src/local.js",
     "test": "node --test test/*.test.js",
     "dev": "wrangler dev",
-    "check": "tsc --noEmit && node scripts/sync-rules.js --check && node scripts/sync-rules.js --scene --check",
+    "dev:client": "vite",
+    "build": "pnpm run check && vite build",
+    "preview": "vite preview",
+    "start:client": "node src/local.js --client",
+    "check": "tsc --noEmit && tsc -p client/tsconfig.json && node scripts/sync-rules.js --check && node scripts/sync-rules.js --scene --check",
     "sync-scene": "node scripts/sync-rules.js --scene",
     "sync-rules": "node scripts/sync-rules.js"
   },
@@ -15,9 +19,16 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "prettier": "^3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "0.180.0",
     "typescript": "^5",
-    "wrangler": "^4"
+    "vite": "^7.3.8",
+    "wrangler": "^4",
+    "zustand": "^5.1.1"
   }
 }

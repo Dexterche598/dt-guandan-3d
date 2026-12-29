@@ -11,9 +11,9 @@ import { hints } from "./hints.js";
 import { arrange } from "./strategy.js";
 import { sceneHost } from "./scene.js";
 import { rank, ranks, shapes } from "./rules.js";
+import { mountLobby } from "./lobby.js";
 const $ = (id) => document.getElementById(id),
   panel = $("panel"),
-  nick = $("nickname"),
   room = $("room"),
   home = $("home"),
   body = document.body;
@@ -30,8 +30,7 @@ let ws,
   startTime = 0,
   turnId = "",
   hintIndex = 0,
-  drag,
-  joining = false;
+  drag;
 const prefKey = "dtPrefs";
 const palette = cloth;
 const pref = {
@@ -48,18 +47,17 @@ const pref = {
   motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
   ...JSON.parse(localStorage[prefKey] || "{}"),
 };
+const lobby = mountLobby(home, pref.theme);
+const nick = $("nickname");
 nick.value = localStorage.dtName || "玩家";
 nick.onchange = () => (localStorage.dtName = nick.value.trim());
 const urlCode = new URLSearchParams(location.search).get("room") || "";
-document
-  .querySelectorAll("[data-icon]")
-  .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 
 let table;
 const scenes = sceneHost(
   async () => {
     const { createTable } = await import("./table.js");
-    return () => createTable(room, pref, layout);
+    return () => createTable(room, pref, layout, lobby);
   },
   (next) => {
     table = next;
@@ -81,30 +79,7 @@ function theme() {
   body.dataset.theme = pref.theme;
   if (room.hidden) table?.update(null);
   body.classList.toggle("still", !pref.motion);
-  for (const el of home.querySelectorAll(".index"))
-    el.innerHTML = "A" + icon(pref.theme);
-  $("signature").textContent = palette[pref.theme];
-  home.querySelector(".second span").innerHTML =
-    "K" + icon(pref.theme === 1 ? 0 : 1);
-  $("themes").innerHTML = suitsOrder
-    .map(
-      (s) =>
-        '<button class="theme suit' +
-        s +
-        '" aria-pressed="' +
-        (pref.theme === s) +
-        '" data-action="theme:' +
-        s +
-        '">' +
-        "<i>" +
-        icon(s) +
-        "</i>" +
-        icon(s) +
-        "<span>" +
-        palette[s] +
-        "</span></button>",
-    )
-    .join("");
+  lobby.theme(pref.theme);
   localStorage[prefKey] = JSON.stringify(pref);
 }
 theme();
@@ -122,10 +97,8 @@ function send(t, data = {}) {
   ws.send(JSON.stringify({ t, v: state?.v, ...data }));
 }
 function busy(flag) {
-  joining = flag;
-  for (const el of document.querySelectorAll(
-    "#create,#join,#enter,#watch,#visit",
-  ))
+  lobby.busy(flag);
+  for (const el of document.querySelectorAll("#enter,#watch"))
     el.disabled = flag;
 }
 function enter(code, watch = false) {

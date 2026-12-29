@@ -2,12 +2,8 @@ import * as T from "./three-module.js";
 
 // Use the main world and renderer. Orbit offsets are local to the gallery and
 // never written to the player's match camera preferences.
-export function roomTour(refresh) {
-  const home = document.getElementById("home");
+export function roomTour(refresh, lobby) {
   const tour = document.getElementById("tour");
-  const visit = document.getElementById("visit");
-  const exit = document.getElementById("backHome");
-  const views = tour.querySelectorAll("[data-view]");
   let preset,
     drag,
     version = 0,
@@ -19,29 +15,16 @@ export function roomTour(refresh) {
     version++;
     refresh();
   }
-  function show(view) {
+  const unsubscribe = lobby.onView((view) => {
     preset = view;
     drag = null;
     pitch = yaw = 0;
     zoom = 1;
-    tour.hidden = !view;
-    home.classList.toggle("touring", !!view);
-    for (const button of views)
-      button.setAttribute("aria-pressed", String(button.dataset.view === view));
     redraw();
-  }
-  visit.onclick = () => {
-    show("room");
-    exit.focus();
-  };
-  exit.onclick = () => {
-    show(null);
-    visit.focus();
-  };
-  for (const button of views) button.onclick = () => show(button.dataset.view);
+  });
   function onKey(e) {
     if (!preset) return;
-    if (e.key === "Escape") exit.click();
+    if (e.key === "Escape") document.getElementById("backHome").click();
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       yaw = clamp(yaw + (e.key === "ArrowLeft" ? -0.07 : 0.07), -0.36, 0.36);
@@ -82,15 +65,13 @@ export function roomTour(refresh) {
       if (drag && tour.hasPointerCapture(drag.id))
         tour.releasePointerCapture(drag.id);
       document.removeEventListener("keydown", onKey);
-      visit.onclick = exit.onclick = null;
-      for (const button of views) button.onclick = null;
+      unsubscribe();
+      lobby.enable(false);
       tour.onpointerdown =
         tour.onpointermove =
         tour.onlostpointercapture =
         tour.onwheel =
           null;
-      visit.hidden = tour.hidden = true;
-      home.classList.remove("touring");
     },
     get active() {
       return !!preset;
@@ -99,8 +80,7 @@ export function roomTour(refresh) {
       return version;
     },
     enable(on) {
-      visit.hidden = !on;
-      if (!on && preset) show(null);
+      lobby.enable(on);
     },
     position(camera, asset) {
       const target = new T.Vector3();

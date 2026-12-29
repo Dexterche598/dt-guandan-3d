@@ -5,7 +5,7 @@ export const esc = (s) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const paths = {
+export const paths = {
   bot: "M12 7V3m-2 0h4M4 7h16v13H4ZM1 12v4m22-4v4M9 12v1m6-1v1m-6 4h6",
   plus: "M12 4v16M4 12h16",
   right: "m9 5 7 7-7 7",
