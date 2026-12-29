@@ -1,6 +1,6 @@
 # 放课后掼蛋 · 第一人称圆桌
 
-这是从 [dt-guandan](https://github.com/Dexterche598/dt-guandan) 的 5c25bb9 分出的独立三维开发版。保留原项目历史，未发布到正式服。原交接文档和原有线上测试记录对应旧版本。当前仓库仍保留上游的 Cloudflare 配置，请仅作本地开发使用。
+[进入《放课后掼蛋》](https://dt-guandan.dt-guandan.workers.dev/) · 本仓库继承 [dt-guandan](https://github.com/Dexterche598/dt-guandan) 的 5c25bb9 及此前历史。默认进入第一人称三维大厅。原项目交接文档和旧的线上测试记录仅用于追溯。Cloudflare 配置指向正式服，请在本地进行测试。
 
 ![三维大厅](docs/club-lobby.png)
 
@@ -10,6 +10,13 @@
 
 - 两副牌仍按实体编号区分。黑桃为黑色，红桃为红色，梅花为松绿，方片为朱橙。红 JOKER 是大王，黑 JOKER 是小王。
 - 自动排列时超过 16 张优先双排，27 张分为 14 + 13。手牌使用独立的透视镜头，调整桌面机位时保留可读大小和选中状态。
+
+<details>
+<summary>隐藏主题</summary>
+
+在大厅 3 秒内连续点击游戏标题 5 次，可进入二次元版。点击「返回 3D」恢复。彩蛋只在当前标签页开启，两种界面可在同一房间联机，邀请链接只携带房间号。
+
+</details>
 
 ## 一个人开桌
 
@@ -65,6 +72,8 @@
 - 改动 src/cards.ts 后运行 pnpm sync-rules，重新生成 web/rules.js。pnpm run check 同时检查类型及规则同步。test/layout.cjs 用 Edge 验证十种窗口尺寸、四人出牌和触摸滑选，设置 DT_SHOTS 可另存截图。
 
 - 运行 node test/spatial.cjs 使用本地固定测试牌局逐张验证三种窗口下的射线拾取、双王、选牌和镜头边界。设置 DT_SHOTS 可保存各机位截图。
+
+- test/encore.cjs 通过本地触控模拟验证彩蛋、双界面混合开桌和恢复 3D。
 
 ## 验证与限制
 

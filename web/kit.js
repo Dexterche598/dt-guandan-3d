@@ -68,7 +68,13 @@ export const tool = (a, title, k) =>
   '">' +
   icon(k) +
   "</button>";
-export const bands = ["墨绿", "酒红", "藏蓝", "烟紫"];
+export const cloth = ["墨绿", "酒红", "藏蓝", "烟紫"];
+export const bands = ["MyGO!!!!!", "结束乐队", "有刺无刺", "Ave Mujica"];
+export function faceArt(id) {
+  return (
+    '<img draggable="false" alt="" class="art" src="/art/' + id + '.webp">'
+  );
+}
 export const suitsOrder = [1, 0, 3, 2];
 // Standard pip positions, read from the top edge of the printed card.
 function spots(r, s) {
@@ -104,6 +110,7 @@ export function Card(
   c,
   l,
   {
+    encore = false,
     hand = false,
     selected = false,
     allowed = false,
@@ -119,6 +126,7 @@ export function Card(
     tag = hand ? "button" : "div",
     isWild = wild(c, l);
 
+  const art = joker ? "joker" + (r - 13) : s + "-" + ranks[r].toLowerCase();
   const label = joker
     ? ranks[r]
     : "黑桃 红桃 梅花 方块".split(" ")[s] + ranks[r] + (isWild ? "逢人配" : "");
@@ -145,7 +153,13 @@ export function Card(
     '" ' +
     (hand ? 'data-card="' + c + '" aria-pressed="' + selected + '"' : "") +
     '><span class="stock"><span class="front">' +
-    (joker ? "" : r >= 9 && r <= 11 ? spots(12, s) : spots(r, s)) +
+    (encore && (joker || (r >= 9 && r <= 11))
+      ? faceArt(art)
+      : joker
+        ? ""
+        : r >= 9 && r <= 11
+          ? spots(12, s)
+          : spots(r, s)) +
     '<span class="corner">' +
     corner +
     '</span><span aria-hidden="true" class="corner inverted">' +

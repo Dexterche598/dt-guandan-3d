@@ -1801,43 +1801,99 @@ dialog .strategy {
     overflow-y: auto;
   }
 }
+#home h1 {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#home header #backToClub {
+  width: auto;
+  height: 2.5em;
+  padding: 0 0.9em;
+  font-size: 0.94em;
+  margin-left: 1em;
+}
+.encore #home header [data-action="settings"] {
+  margin-left: auto;
+}
+.encore body {
+  --hero: url(/art/hero0.webp);
+  --profile: url(/art/0-q.webp);
+  --scene: url(/art/school.jpg);
+}
+.encore body[data-theme="1"] {
+  --hero: url(/art/hero1.webp);
+  --profile: url(/art/1-q.webp);
+  --scene: url(/art/shimo.jpg);
+}
+.encore body[data-theme="2"] {
+  --hero: url(/art/hero2.webp);
+  --profile: url(/art/2-q.webp);
+  --scene: url(/art/kawasaki.jpg);
+}
+.encore body[data-theme="3"] {
+  --hero: url(/art/hero3.webp);
+  --profile: url(/art/3-q.webp);
+  --scene: url(/art/shimo.jpg);
+}
+.encore #room .card.joker .corner {
+  font:
+    700 0.52em/.95 Georgia,
+    serif;
+}
+.encore #room .card.suit2 {
+  color: #105747;
+}
+.encore #room .card.suit3 {
+  color: #cd5014;
+}
+@media (max-width: 480px) {
+  .encore #home header {
+    font-size: 11px;
+  }
+  .encore .profile input {
+    width: 5em;
+  }
+}
+
+
 /* Private club: fixed camera surface with DOM for text, controls and keyboard access. */
-body {
+:where(html:not(.encore)) body {
   --profile: url(/art/back.svg);
   --scene: url(/art/walnut.webp);
   --hero: url(/art/back.svg);
 }
-#home .hero {
+:where(html:not(.encore)) #home .hero {
   inset: 0;
   background-size: cover;
 }
-#home .theme i {
+:where(html:not(.encore)) #home .theme i {
   display: grid;
   place-items: center;
   background: var(--swatch);
   color: #fae1a8;
 }
-#home .suit1 {
+:where(html:not(.encore)) #home .suit1 {
   --swatch: #672535;
 }
-#home .suit0 {
+:where(html:not(.encore)) #home .suit0 {
   --swatch: #175544;
 }
-#home .suit2 {
+:where(html:not(.encore)) #home .suit2 {
   --swatch: #244766;
 }
-#home .suit3 {
+:where(html:not(.encore)) #home .suit3 {
   --swatch: #473552;
 }
-#home .theme i svg {
+:where(html:not(.encore)) #home .theme i svg {
   display: block;
   width: 55%;
 }
-#home .theme > svg,
-.portrait > svg:not(.ring) {
+:where(html:not(.encore)) #home .theme > svg,
+:where(html:not(.encore)) .portrait > svg:not(.ring) {
   display: none;
 }
-#room .portrait {
+:where(html:not(.encore)) #room .portrait {
   background: none;
   border: 0;
   box-shadow: none;
@@ -1845,10 +1901,10 @@ body {
   aspect-ratio: auto;
   display: contents;
 }
-#room .ring {
+:where(html:not(.encore)) #room .ring {
   display: none;
 }
-#room time {
+:where(html:not(.encore)) #room time {
   position: static;
   transform: none;
   padding: 0.15em 0.39em;
@@ -1857,7 +1913,7 @@ body {
   color: #ffe2a5;
   font: 600 1em Georgia;
 }
-#room .botTag {
+:where(html:not(.encore)) #room .botTag {
   position: static;
   background: none;
   box-shadow: none;
@@ -1866,22 +1922,22 @@ body {
   color: #d9bf90;
   padding: 0;
 }
-#room .player {
+:where(html:not(.encore)) #room .player {
   gap: 0.23em;
   flex-direction: column-reverse;
   text-align: center;
   pointer-events: none;
 }
-#room .player button {
+:where(html:not(.encore)) #room .player button {
   pointer-events: auto;
 }
-#room .player.turn .info b {
+:where(html:not(.encore)) #room .player.turn .info b {
   color: #ffda86;
 }
-#room .info span {
+:where(html:not(.encore)) #room .info span {
   display: block;
 }
-#room .info small {
+:where(html:not(.encore)) #room .info small {
   font-weight: 400;
 }
 dialog .lens input {
@@ -2202,16 +2258,16 @@ dialog .lens span {
   }
 }
 
-#room .card.suit2 {
+:where(html:not(.encore)) #room .card.suit2 {
   color: #105747;
 }
-#room .card.suit3 {
+:where(html:not(.encore)) #room .card.suit3 {
   color: #cd5014;
 }
-#room .hand .inverted {
+:where(html:not(.encore)) #room .hand .inverted {
   display: none;
 }
-#room .card.joker .corner {
+:where(html:not(.encore)) #room .card.joker .corner {
   font:
     700 0.52em/0.95 Georgia,
     serif;

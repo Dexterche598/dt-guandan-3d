@@ -5,6 +5,8 @@ import {
   tool,
   esc,
   bands,
+  cloth,
+  faceArt,
   suitsOrder,
 } from "./kit.js";
 import { hints } from "./hints.js";
@@ -31,6 +33,37 @@ let ws,
   hintIndex = 0,
   drag,
   joining = false;
+// Session-only skin. Room codes, identities and the wire format are shared.
+const encore = sessionStorage.getItem("dtEncore") === "1";
+const prefKey = encore ? "dtEncorePrefs" : "dtPrefs";
+const palette = encore ? bands : cloth;
+document.documentElement.classList.toggle("encore", encore);
+const title = home.querySelector("h1");
+let taps = [];
+function switchSkin() {
+  if (joining || !room.hidden) return;
+  if (encore) sessionStorage.removeItem("dtEncore");
+  else sessionStorage.setItem("dtEncore", "1");
+  location.reload();
+}
+function tapTitle() {
+  const now = performance.now();
+  taps = taps.filter((t) => now - t < 3000);
+  taps.push(now);
+  if (taps.length === 5) switchSkin();
+}
+title.onclick = tapTitle;
+title.onkeydown = (e) => {
+  if (!e.repeat && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    tapTitle();
+  }
+};
+if (encore) {
+  home.querySelector(".switchLabel").textContent = "乐队主题";
+  $("backToClub").hidden = false;
+  $("backToClub").onclick = switchSkin;
+}
 const pref = {
   theme: 0,
   pitch: 32,
@@ -41,7 +74,7 @@ const pref = {
   rows: "auto",
   smart: false,
   motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  ...JSON.parse(localStorage.dtPrefs || "{}"),
+  ...JSON.parse(localStorage[prefKey] || "{}"),
 };
 nick.value = localStorage.dtName || "玩家";
 nick.onchange = () => (localStorage.dtName = nick.value.trim());
@@ -52,6 +85,7 @@ document
 
 let table, loading;
 function loadTable() {
+  if (encore) return;
   if (!loading)
     loading = import("./table.js")
       .then(({ createTable }) => {
@@ -69,7 +103,7 @@ function theme() {
   body.classList.toggle("still", !pref.motion);
   for (const el of home.querySelectorAll(".index"))
     el.innerHTML = "A" + icon(pref.theme);
-  $("signature").textContent = bands[pref.theme];
+  $("signature").textContent = palette[pref.theme];
   home.querySelector(".second span").innerHTML =
     "K" + icon(pref.theme === 1 ? 0 : 1);
   $("themes").innerHTML = suitsOrder
@@ -83,19 +117,19 @@ function theme() {
         s +
         '">' +
         "<i>" +
-        icon(s) +
+        (encore ? faceArt(s + "-q") : icon(s)) +
         "</i>" +
         icon(s) +
         "<span>" +
-        bands[s] +
+        palette[s] +
         "</span></button>",
     )
     .join("");
-  localStorage.dtPrefs = JSON.stringify(pref);
+  localStorage[prefKey] = JSON.stringify(pref);
 }
 theme();
 // Let the lobby paint and remain interactive even during shader compilation.
-if (!urlCode) requestAnimationFrame(() => requestAnimationFrame(loadTable));
+if (!encore) requestAnimationFrame(() => requestAnimationFrame(loadTable));
 function note(s, tip = false) {
   $("notice").classList.toggle("sortTip", tip);
   $("notice").textContent = s;
@@ -285,6 +319,7 @@ function seat(j) {
     '">' +
     (p
       ? '<div class="portrait">' +
+        (encore ? faceArt(j + "-q") : "") +
         (p.bot
           ? '<span class="botTag" aria-label="机器人" title="机器人">AI · ' +
             difficulties[state.difficulty ?? "normal"] +
@@ -465,7 +500,9 @@ function draw(old) {
         '<div class="center playzone">' +
         (g.last
           ? '<div class="played">' +
-            g.last.cards.map((c, k) => Card(c, l, { index: k })).join("") +
+            g.last.cards
+              .map((c, k) => Card(c, l, { index: k, encore }))
+              .join("") +
             '</div><div class="lastlabel">' +
             who(g.last.seat) +
             " · " +
@@ -568,6 +605,7 @@ function layout() {
       list
         .map((c, j) =>
           Card(c, level, {
+            encore,
             hand: true,
             selected: selected.includes(c),
             allowed: allowed.includes(c),
@@ -645,7 +683,7 @@ room.onwheel = (e) => {
   if (!table?.enabled || panel.open) return;
   e.preventDefault();
   adjust("distance", pref.distance + Math.sign(e.deltaY) * 5);
-  localStorage.dtPrefs = JSON.stringify(pref);
+  localStorage[prefKey] = JSON.stringify(pref);
   table.update(state);
 };
 room.onpointerleave = () => table?.highlight(null);
@@ -709,7 +747,7 @@ room.onpointermove = (e) => {
 room.onpointerup = (e) => {
   if (orbit?.id === e.pointerId) {
     orbit = null;
-    localStorage.dtPrefs = JSON.stringify(pref);
+    localStorage[prefKey] = JSON.stringify(pref);
   }
   if (drag?.id !== e.pointerId) return;
   const { card, moved } = drag;
@@ -839,8 +877,8 @@ function openPanel(type) {
     h =
       select(
         "theme",
-        "绒布颜色",
-        suitsOrder.map((s) => [s, bands[s]]),
+        encore ? "乐队主题" : "绒布颜色",
+        suitsOrder.map((s) => [s, palette[s]]),
       ) +
       select("rows", "手牌排列", [
         ["auto", "自动"],
@@ -857,33 +895,36 @@ function openPanel(type) {
         [true, "开启"],
         [false, "关闭"],
       ]) +
-      cameraOptions
-        .map(
-          ([id, label, min, max, unit]) =>
-            '<label class="lens">' +
-            label +
-            '<input type="range" min="' +
-            min +
-            '" max="' +
-            max +
-            '" data-pref="' +
-            id +
-            '" value="' +
-            pref[id] +
-            '"><span>' +
-            pref[id] +
-            unit +
-            "</span></label>",
-        )
-        .join("") +
-      btn("resetCamera", "重置视角") +
-      "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>" +
+      (encore
+        ? ""
+        : cameraOptions
+            .map(
+              ([id, label, min, max, unit]) =>
+                '<label class="lens">' +
+                label +
+                '<input type="range" min="' +
+                min +
+                '" max="' +
+                max +
+                '" data-pref="' +
+                id +
+                '" value="' +
+                pref[id] +
+                '"><span>' +
+                pref[id] +
+                unit +
+                "</span></label>",
+            )
+            .join("") +
+          btn("resetCamera", "重置视角") +
+          "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>") +
       "<p>提醒仅在本机显示，超时不会自动出牌。窄屏下优先保证牌面可读。</p>" +
       btn("credits", "素材说明", "music");
   } else if (type === "credits") {
     title = "素材说明";
-    h =
-      "<p>放课后掼蛋 · Three.js / MIT<br>三维牌桌与纸牌采用程序化建模和本地纹理。</p>";
+    h = encore
+      ? '<a href="/art/credits.html" target="_blank" rel="noopener">照片来源与许可</a>'
+      : "<p>放课后掼蛋 · Three.js / MIT<br>三维牌桌与纸牌采用程序化建模和本地纹理。</p>";
   } else if (type === "options") {
     title = "选择配牌方式";
     h = options.map((o, j) => btn("option:" + j, o.label)).join("");
@@ -1038,7 +1079,7 @@ document.onclick = async (e) => {
     });
   } else if (t === "smart") {
     pref.smart = !pref.smart;
-    localStorage.dtPrefs = JSON.stringify(pref);
+    localStorage[prefKey] = JSON.stringify(pref);
     layout();
     if (pref.smart && !pending()) note("双击选整组", true);
     else if ($("notice").classList.contains("sortTip")) note("");
