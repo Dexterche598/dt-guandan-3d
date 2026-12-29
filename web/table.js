@@ -1,5 +1,6 @@
 import * as T from "./three-module.js";
 import { sheet, printCard, reverse } from "./paper.js";
+import { optics } from "./optics.js";
 import { club } from "./club.js";
 
 const radians = T.MathUtils.degToRad;
@@ -31,7 +32,7 @@ export function createTable(room, pref, relayout) {
   const key = new T.DirectionalLight(0xfff2de, 1.52);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(small ? 1024 : 2048);
-  key.shadow.radius = 3.6;
+  key.shadow.radius = 3.1;
   key.shadow.bias = -0.00015;
   key.shadow.normalBias = 0.3;
   const fill = new T.DirectionalLight(0xc5deff, 0.44);
@@ -45,7 +46,7 @@ export function createTable(room, pref, relayout) {
   const edge = new T.MeshStandardMaterial({ color: 0xcfb997, roughness: 0.84 });
   const back = new T.MeshStandardMaterial({ map: reverse(), roughness: 0.57 });
   const flat = sheet(0.014),
-    curves = [sheet(0.69), sheet(0.8), sheet(0.92)];
+    curves = [sheet(0.86), sheet(0.94), sheet(1.03)];
   const prints = new Map(),
     actors = new Map();
   let w = 0,
@@ -55,8 +56,17 @@ export function createTable(room, pref, relayout) {
     hover = null,
     current,
     enabled = true;
-  const felt = club(world, invalidate, small);
-  document.body.insertBefore(canvas, room);
+  const background = optics(renderer, world, camera, small);
+  let viewKey = "";
+  const felt = club(
+    world,
+    () => {
+      background.refresh();
+      invalidate();
+    },
+    small,
+  );
+  document.body.prepend(canvas);
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     enabled = false;
@@ -65,6 +75,7 @@ export function createTable(room, pref, relayout) {
   });
   canvas.addEventListener("webglcontextrestored", () => {
     enabled = true;
+    background.refresh();
     relayout();
   });
   function invalidate() {
@@ -72,9 +83,11 @@ export function createTable(room, pref, relayout) {
   }
   function render(now) {
     frame = 0;
-    if (!enabled || room.hidden) return;
+    if (!enabled) return;
     for (const [id, a] of actors) {
       const { mesh, from, to, begin, duration, flip, exit, arc } = a;
+      if (a.resting) continue;
+      if (mesh.parent === world) background.refresh();
       const t = duration ? clamp((now - begin) / duration, 0, 1) : 1;
       if (exit && t === 1) {
         mesh.removeFromParent();
@@ -87,11 +100,17 @@ export function createTable(room, pref, relayout) {
       mesh.quaternion.slerpQuaternions(from.q, to.q, u);
       if (flip) mesh.rotateY(pi * (1 - u));
       mesh.scale.setScalar(T.MathUtils.lerp(from.size, to.size, u));
+      if (mesh.morphTargetInfluences) {
+        const spring = duration ? Math.sin(Math.PI * t) * (1 - t) : 0;
+        mesh.morphTargetInfluences[0] =
+          T.MathUtils.lerp(from.flex, to.flex, u) +
+          spring * (flip ? 0.85 : 0.21);
+      }
       if (t < 1) invalidate();
+      else a.resting = true;
     }
-    renderer.clear();
-    renderer.render(world, camera);
-    if (actors.size) {
+    background.draw();
+    if (fan.children.length) {
       renderer.clearDepth();
       renderer.render(fan, eye);
     }
@@ -128,11 +147,27 @@ export function createTable(room, pref, relayout) {
       });
       key.shadow.camera.updateProjectionMatrix();
     }
-    const pitch = radians(pref.pitch),
-      yaw = radians(pref.yaw),
-      distance = pref.distance / 100;
+    const next = [
+      w,
+      h,
+      room.hidden,
+      pref.pitch,
+      pref.yaw,
+      pref.distance,
+      pref.lens,
+      pref.theme,
+    ].join(":");
+    if (viewKey === next) return;
+    viewKey = next;
+    background.refresh();
+    const lobby = room.hidden;
+    const pitch = radians(lobby ? 24 : pref.pitch),
+      yaw = radians(lobby ? -12 : pref.yaw),
+      distance = lobby ? 1.91 : pref.distance / 100;
+    world.getObjectByName("stamp").visible = !lobby;
+    key.target.position.y = lobby ? 0 : -h * 0.34;
     camera.aspect = w / h;
-    camera.fov = pref.lens;
+    camera.fov = lobby ? 40 : pref.lens;
     const horizontal = Math.cos(pitch) * distance;
     camera.position.set(
       horizontal * Math.sin(yaw),
@@ -155,6 +190,7 @@ export function createTable(room, pref, relayout) {
       pos: mesh.position.clone(),
       q: mesh.quaternion.clone(),
       size: mesh.scale.x,
+      flex: mesh.morphTargetInfluences?.[0] || 0,
     };
   }
   function target(
@@ -182,10 +218,12 @@ export function createTable(room, pref, relayout) {
       a.to.pos.equals(to.pos) &&
       a.to.q.equals(to.q) &&
       a.to.size === to.size &&
-      pref.motion
+      a.to.flex === to.flex &&
+      (pref.motion || a.resting)
     )
       return;
     Object.assign(a, {
+      resting: false,
       from: pose(mesh),
       to,
       begin: performance.now() + delay,
@@ -220,6 +258,7 @@ export function createTable(room, pref, relayout) {
     }
     const mesh = actors.get(id)?.mesh || new T.Mesh(geo, [face, back, edge]);
     mesh.geometry = geo;
+    if (geo === flat && mesh.material[0] !== face) background.refresh();
     mesh.material[0] = face;
     mesh.castShadow = mesh.receiveShadow = true;
     const parent = geo === flat ? world : fan;
@@ -237,13 +276,47 @@ export function createTable(room, pref, relayout) {
     const to = { pos, q, size };
     target(id, mesh, to, origin || to, origin ? 340 : 0, origin ? 0.145 : 0);
   }
+
+  function preview() {
+    const portrait = w <= h;
+    const centerX = portrait ? 0 : w * 0.208;
+    const centerY = portrait ? h * 0.205 : h * 0.035;
+    const span = portrait
+      ? Math.min(w * 0.416, h * 0.217)
+      : Math.min(w * 0.235, h * 0.358);
+    for (let j = 0; j < 4; j++) {
+      const suit = (pref.theme + 3 - j) % 4;
+      const id = "sample" + j,
+        mesh = paper(id, curves[0], 48 + suit, -1);
+      const angle = 0.54 - 0.315 * j;
+      const z = (j - 1.5) * span * 0.107;
+      const size = span * (1 - z / f);
+      const q = new T.Quaternion().setFromEuler(
+        new T.Euler(-0.24, 0.18 - 0.05 * j, angle, "ZXY"),
+      );
+      const pos = new V(
+        centerX * (1 - z / f),
+        centerY * (1 - z / f) - span * 0.43,
+        z,
+      );
+      pos.add(new V(-0.37, 1.01, 0).applyQuaternion(q).multiplyScalar(size));
+      const to = { pos, q, size, flex: 0 };
+      const origin = {
+        pos: new V(centerX - span * 0.4, centerY + span * 0.4, z),
+        size,
+        q: new T.Quaternion(),
+      };
+      target(id, mesh, to, origin, 520, span * 0.04, false, 35 * j);
+    }
+  }
   function update(state) {
     current = state;
-    if (!enabled || !state || room.hidden) return;
+    if (!enabled) return;
     document.body.classList.add("spatial");
     lens();
     for (const a of actors.values()) a.used = false;
-    const g = state.game,
+    if (room.hidden) preview();
+    const g = state?.game,
       active = g && g.turn >= 0;
     const seats = [
       tablePoint(0, -0.61),
@@ -290,7 +363,7 @@ export function createTable(room, pref, relayout) {
       if (g.last) {
         const ids = g.last.cards,
           n = ids.length;
-        const size = Math.min(0.164, 1.05 / (1 + 0.39 * (n - 1))) * scale;
+        const size = Math.min(0.188, 1.14 / (1 + 0.39 * (n - 1))) * scale;
         const yaw = radians(pref.yaw) * 0.7;
         ids.forEach((c, i) => {
           const prev = actors.get("hand" + c);
@@ -312,7 +385,7 @@ export function createTable(room, pref, relayout) {
             c,
             offset * size * 0.41 * Math.cos(yaw),
             -offset * size * 0.41 * Math.sin(yaw) + Math.sin(i * 5) * 0.008,
-            0.003 + i * 0.0018,
+            0.002 + i * 0.0016,
             yaw - 0.1 * Math.sin(i * 13 + 1) - offset * 0.025,
             size,
             origin,
@@ -321,7 +394,7 @@ export function createTable(room, pref, relayout) {
         });
       }
     }
-    const hand = room.querySelector(".hand");
+    const hand = !room.hidden && room.querySelector(".hand");
     if (hand && active && state.me >= 0) {
       const rows = [...hand.children];
       rows.forEach((row, k) => {
@@ -339,7 +412,7 @@ export function createTable(room, pref, relayout) {
           0.385 * size,
           (available - size) / Math.max(1, n - 1),
         );
-        const slim = gap < 0.34 * size;
+        const slim = gap < 0.34 * size && size > 92;
         const span = gap * (n - 1);
         const top = portrait
           ? h * 0.994 - size * (both ? 2.12 - k * 0.96 : 1.36)
@@ -356,7 +429,7 @@ export function createTable(room, pref, relayout) {
             over = hover === c;
           const ratio = (2 * i - n + 1) / Math.max(8, n - 1),
             a = ratio * (both ? 0.202 : 0.315);
-          const lift = up ? 0.186 : over ? 0.084 : 0;
+          const lift = up ? 0.2 : over ? 0.082 : 0;
           const x = (w - span) / 2 + gap * i - size * 0.35;
           const y =
             top +
@@ -364,13 +437,13 @@ export function createTable(room, pref, relayout) {
               (ratio * ratio * (both ? 0.29 : 0.41) +
                 Math.sin(c * 71) * 0.014 -
                 lift);
-          const z = size * ((i - n * 0.5) * 0.032 + k * 0.61 + lift * 0.12);
+          const z = size * ((i - n * 0.5) * 0.043 + k * 0.67 + -lift * 0.026);
           const factor = 1 - z / f;
           const pos = new V((x - w / 2) * factor, (h / 2 - y) * factor, z);
           const q = new T.Quaternion().setFromEuler(
             new T.Euler(
-              -0.23 + 0.012 * Math.cos(c * 3) + lift * 0.24,
-              0.225 - 0.05 * ratio + 0.012 * Math.sin(c * 13),
+              -0.23 + 0.012 * Math.cos(c * 3) + lift * 0.31,
+              0.213 - 0.075 * ratio + 0.012 * Math.sin(c * 13),
               -a + 0.019 * Math.cos(c * 71),
               "ZXY",
             ),
@@ -387,7 +460,12 @@ export function createTable(room, pref, relayout) {
               i !== n - 1,
             );
           const fresh = !actors.has(id);
-          const to = { pos, q, size: size * factor };
+          const to = {
+            pos,
+            q,
+            size: size * factor,
+            flex: up ? 0.54 : over ? 0.29 : 0,
+          };
           const origin = {
             pos: new V(0, h * 0.08, -f * 0.24),
             q: new T.Quaternion(),
@@ -419,8 +497,8 @@ export function createTable(room, pref, relayout) {
       });
     }
     for (const [id, a] of actors) {
-      if (a.used || a.exit) continue;
-      if (id.startsWith("last") && pref.motion) {
+      if (a.used || (a.exit && !room.hidden)) continue;
+      if (!room.hidden && id.startsWith("last") && pref.motion) {
         const to = pose(a.mesh);
         to.pos.set(-1.45, 0.03, -0.1);
         to.q.multiply(
@@ -429,6 +507,7 @@ export function createTable(room, pref, relayout) {
         target(id, a.mesh, to, to, 295, 0.065);
         a.exit = true;
       } else {
+        if (a.mesh.parent === world) background.refresh();
         a.mesh.removeFromParent();
         actors.delete(id);
       }
@@ -443,7 +522,8 @@ export function createTable(room, pref, relayout) {
     invalidate();
   }
   function hit(e) {
-    if (!enabled || !fan.children.length || room.hidden) return;
+    if (!enabled || !fan.children.length || room.hidden || e.clientY < h * 0.33)
+      return;
     ray.setFromCamera(
       new T.Vector2((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2),
       eye,

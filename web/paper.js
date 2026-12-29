@@ -39,7 +39,7 @@ export function sheet(bend) {
         const z =
           bend *
           (0.17 * v * v -
-            0.31 * (u - 0.42) ** 2 +
+            0.34 * (u - 0.42) ** 2 +
             0.065 * (u - 0.5) * (v - 0.5));
         points.push(u - 0.13, 0.16 - y, z + (side ? -0.0038 : 0.0038));
         uv.push(side ? 1 - u : u, 1 - v);
@@ -76,7 +76,49 @@ export function sheet(bend) {
   g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
+  // Bending impulse during a flip, hover or lift. Transform both skins and
+  // the rim alike, keeping their shared edge watertight for ray tests.
+  if (bend > 0.1) {
+    const curled = g.clone();
+    const pos = curled.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        t = (pos.getY(i) + 1.24) / 1.4;
+      pos.setZ(
+        i,
+        pos.getZ(i) + t * t * (0.02 - 0.24 * (x - 0.08) ** 2 - 0.04 * x),
+      );
+      pos.setY(i, pos.getY(i) - 0.024 * t * t * (x + 0.35));
+    }
+    curled.computeVertexNormals();
+    g.morphAttributes.position = [pos];
+    g.morphAttributes.normal = [curled.attributes.normal];
+  }
   return g;
+}
+// Generate the stock only once. Reuse the same fibres across reprints,
+// including a card moving from a hidden position to the end of the fan.
+let stock;
+function paperStock(w, h) {
+  if (stock) return stock;
+  stock = document.createElement("canvas");
+  stock.width = w;
+  stock.height = h;
+  const ctx = stock.getContext("2d");
+  ctx.fillStyle = "#fffdf5";
+  ctx.fillRect(0, 0, w, h);
+  const pixels = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const x = (i / 4) % w,
+      y = Math.floor(i / 4 / w);
+    const n =
+      Math.random() * 13 +
+      2.6 * Math.sin(x * 2.5 + y * 0.22) +
+      2 * Math.sin(y * 1.75);
+    for (let k = 0; k < 3; k++) pixels.data[i + k] -= n;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return stock;
 }
 const paths = suits.map((s) => new Path2D(s));
 export function printCard(c, l, band, eligible, slim = false, covered = false) {
@@ -93,18 +135,11 @@ export function printCard(c, l, band, eligible, slim = false, covered = false) {
       ctx.fill(paths[s]);
       ctx.restore();
     }
-    ctx.fillStyle = "#fffdf4";
-    ctx.fillRect(0, 0, w, h);
-    const pixels = ctx.getImageData(0, 0, w, h);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const n = Math.random() * 17;
-      for (let k = 0; k < 3; k++) pixels.data[i + k] -= n;
-    }
-    ctx.putImageData(pixels, 0, 0);
+    ctx.drawImage(paperStock(w, h), 0, 0);
     const light = ctx.createLinearGradient(0, 0, w * 0.78, h);
     light.addColorStop(0, "#fff9ec45");
-    light.addColorStop(0.44, "#794d200c");
-    light.addColorStop(1, "#41241151");
+    light.addColorStop(0.44, "#794d2007");
+    light.addColorStop(1, "#41241168");
     ctx.fillStyle = light;
     ctx.fillRect(0, 0, w, h);
     const lip = ctx.createLinearGradient(0, 0, 12, 0);
@@ -139,7 +174,7 @@ export function printCard(c, l, band, eligible, slim = false, covered = false) {
           ctx.fillText(letter, x, 36 + 34 * i, 49),
         );
       } else {
-        ctx.font = "bold 77px Georgia,serif";
+        ctx.font = "bold 79px Georgia,serif";
         ctx.fillText(ranks[r], x, 58, slim ? 53 : 70);
         pip(x, 128, slim ? 47 : 53);
         if (r === l) {

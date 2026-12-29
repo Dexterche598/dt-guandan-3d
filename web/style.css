@@ -1903,7 +1903,7 @@ dialog .lens span {
   pointer-events: none;
   display: none;
 }
-.spatial:has(#room:not([hidden])) #table {
+.spatial #table {
   display: block;
 }
 .spatial #room {
@@ -2273,5 +2273,71 @@ dialog .lens span {
 @media (max-aspect-ratio: 1/1) {
   .spatial #room .info b {
     max-width: 17vw;
+  }
+}
+
+.spatial #home {
+  background: linear-gradient(90deg, #07070247, transparent 68%);
+  font-family: Georgia, SimSun, serif;
+}
+.spatial #home .gallery,
+.spatial #home:after {
+  display: none;
+}
+.spatial #home:before {
+  background: linear-gradient(
+    #040302c9,
+    transparent 24%,
+    transparent 76%,
+    #040302b0
+  );
+  box-shadow: inset 0 0 13vmin #0a05047a;
+}
+.spatial #home .menu {
+  left: 28%;
+  top: 50%;
+  width: min(40vw, 57vh, 650px);
+}
+.spatial #home h1 {
+  font-weight: 500;
+  -webkit-text-stroke: 0.01em;
+  font-size: 18.3cqw;
+}
+.spatial #home .caption {
+  font-weight: 400;
+  font-size: 3cqw;
+  letter-spacing: 0.28em;
+}
+.spatial #home .menu button {
+  font-weight: 500;
+  width: 76%;
+  margin: 3.5cqw auto;
+  height: max(38px, 13cqw);
+  letter-spacing: 0.22em;
+}
+.spatial #home .menu button:not(.primary) {
+  background: #150f09aa;
+}
+.spatial #home .profile,
+.spatial #home header button {
+  background: #130e09bf;
+}
+.spatial #home .edition {
+  height: 8cqw;
+}
+.spatial #home .theme {
+  font-weight: 400;
+}
+.spatial #home footer {
+  bottom: 4%;
+}
+@media (max-aspect-ratio: 1/1) {
+  .spatial #home .menu {
+    left: 50%;
+    top: 68%;
+    width: min(79vw, 35dvh);
+  }
+  .spatial #home footer {
+    bottom: 3%;
   }
 }

@@ -56,7 +56,7 @@ function loadTable() {
     loading = import("./table.js")
       .then(({ createTable }) => {
         table = createTable(room, pref, layout);
-        if (state) layout();
+        layout();
       })
       .catch((e) => {
         console.warn("3D unavailable", e);
@@ -65,6 +65,7 @@ function loadTable() {
 }
 function theme() {
   body.dataset.theme = pref.theme;
+  if (room.hidden) table?.update(null);
   body.classList.toggle("still", !pref.motion);
   for (const el of home.querySelectorAll(".index"))
     el.innerHTML = "A" + icon(pref.theme);
@@ -93,6 +94,8 @@ function theme() {
   localStorage.dtPrefs = JSON.stringify(pref);
 }
 theme();
+// Let the lobby paint and remain interactive even during shader compilation.
+if (!urlCode) requestAnimationFrame(() => requestAnimationFrame(loadTable));
 function note(s, tip = false) {
   $("notice").classList.toggle("sortTip", tip);
   $("notice").textContent = s;
@@ -180,6 +183,7 @@ function enter(code, watch = false) {
         else openPanel("bots");
       }
       drag = null;
+      orbit = null;
       options = [];
       hintIndex = 0;
       selected = selected.filter((c) => state.game?.hand.includes(c));
@@ -201,6 +205,8 @@ function enter(code, watch = false) {
         room.hidden = true;
         home.hidden = false;
         state = null;
+        room.replaceChildren();
+        table?.update(null);
         retry = 0;
         selected = [];
         turnId = "";
@@ -694,6 +700,8 @@ room.onpointermove = (e) => {
     items.length - 1,
     Math.max(0, start + Math.round((e.clientX - startX) / gap)),
   );
+  if (end === drag.end) return;
+  drag.end = end;
   pick(items.slice(Math.min(start, end), Math.max(start, end) + 1), initial);
 };
 // The room captures pointers for sliding, so native dblclick targets the

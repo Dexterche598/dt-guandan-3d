@@ -1,4 +1,5 @@
 import * as T from "./three-module.js";
+import { chair } from "./upholstery.js";
 import { painted } from "./paper.js";
 
 export function club(scene, redraw, small) {
@@ -10,23 +11,36 @@ export function club(scene, redraw, small) {
     map.anisotropy = 4;
     return map;
   }
-  const leather = tile("hide", 12),
+  const leather = tile("hide", 5),
     grain = tile("walnut", 4),
     nap = tile("baize", 6);
   const mat = (color, roughness = 0.6, options = {}) =>
     new T.MeshStandardMaterial({ color, roughness, ...options });
-  const wood = mat(0x582e1a, 0.33, {
+  const wood = mat(0x633520, 0.36, {
     map: grain,
     bumpMap: grain,
     bumpScale: 0.004,
   });
-  const hide = mat(0x3a1d14, 0.39, { bumpMap: leather, bumpScale: 0.008 });
+  const hide = mat(0x45261c, 0.34, { bumpMap: leather, bumpScale: 0.015 });
   const gold = mat(0xdba860, 0.28, { metalness: 0.74 });
   const felt = mat(0x154a42, 0.94, {
     map: nap,
     bumpMap: nap,
-    bumpScale: 0.0017,
+    bumpScale: 0.003,
   });
+  // A fine, directional nap at the scale of the player's fingertips.
+  felt.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+ #include <map_fragment>
+ vec2 fibre=floor(vMapUv*vec2(358.,485.));
+ float lint=fract(52.982*fract(dot(fibre,vec2(.06711056,.00583715))));
+ float weave=sin(vMapUv.x*69.+sin(vMapUv.y*43.));
+ diffuseColor.rgb*=(.835+.33*lint+.015*weave);
+ `,
+    );
+  };
   const mesh = (geo, m, x, y, z) => {
     const o = new T.Mesh(geo, m);
     o.position.set(x, y, z);
@@ -103,7 +117,7 @@ export function club(scene, redraw, small) {
     x.fillText("放 课 后 掼 蛋", 384, 96);
     for (const i of [12, 656]) x.fillRect(i, 62, 100, 3);
   });
-  mesh(
+  const stamp = mesh(
     new T.PlaneGeometry(0.57, 0.095),
     new T.MeshBasicMaterial({
       map: logo,
@@ -114,7 +128,9 @@ export function club(scene, redraw, small) {
     0,
     0.001,
     -0.985,
-  ).rotation.x = -Math.PI / 2;
+  );
+  stamp.rotation.x = -Math.PI / 2;
+  stamp.name = "stamp";
   // Club room in world coordinates. Batch the book spines, shelves and wall mouldings.
   const boxes = [];
   const box = (x, y, z, w, h, d, color) =>
@@ -182,6 +198,13 @@ export function club(scene, redraw, small) {
       }
     }
   }
+  for (let j = -5; j <= 5; j++) {
+    box(j, 0.74, -2.97, 0.092, 3, 0.046, 0x3d2118);
+    for (const offset of [-0.037, 0.037])
+      box(j + offset, 0.74, -2.943, 0.006, 3, 0.006, 0x9f713e);
+    for (let k = 0; k < 6; k++)
+      box(j + 0.5, k * 0.39 - 0.68, -2.971, 1, 0.007, 0.012, 0xa2673f);
+  }
   const shelves = new T.InstancedMesh(
     new T.BoxGeometry(),
     mat(0xffffff),
@@ -196,13 +219,31 @@ export function club(scene, redraw, small) {
     shelves.setColorAt(i, new T.Color(color));
   });
   scene.add(shelves);
-  const pane = painted(512, 512, (x, w, h) => {
+  const pane = painted(768, 768, (x, w, h) => {
     const sky = x.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#131c2f");
-    sky.addColorStop(1, "#486784");
+    sky.addColorStop(1, "#294665");
     x.fillStyle = sky;
     x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1300; i++) {
+
+    for (let i = 0; i < 22; i++) {
+      const left = i * 39,
+        roof = 220 + Math.random() * 265;
+      x.fillStyle = i % 2 ? "#101b2d" : "#192942";
+      x.fillRect(left, roof, 39, h);
+      for (let j = 0; j < 3; j++)
+        for (let y = roof + 5; y < h; y += 15) {
+          if (Math.random() > 0.37) continue;
+          x.fillStyle = Math.random() > 0.6 ? "#ffcf8c" : "#99c9eb";
+          x.fillRect(
+            left + 5 + j * 11,
+            y,
+            4 + Math.random() * 3,
+            3 + Math.random() * 3,
+          );
+        }
+    }
+    for (let i = 0; i < 2000; i++) {
       x.fillStyle = i % 3 ? "#bbdeff33" : "#ffe3b966";
       x.fillRect(Math.random() * w, Math.random() * h, 0.7, Math.random() * 4);
     }
@@ -218,41 +259,19 @@ export function club(scene, redraw, small) {
     mesh(new T.BoxGeometry(0.05, 3, 0.09), wood, 1.6 + i * 0.5, 0.85, -2.78);
   for (const y of [-0.3, 0.34, 1.02])
     mesh(new T.BoxGeometry(2.55, 0.04, 0.11), wood, 2.85, y, -2.78);
+
+  const seat = chair(hide, wood, gold, small);
   for (const a of [0, Math.PI / 2, -Math.PI / 2]) {
-    const chair = new T.Group();
-    for (let j = -1; j <= 1; j++) {
-      const cushion = new T.Mesh(new T.SphereGeometry(1, 24, 16), hide);
-      cushion.scale.set(j ? 0.075 : 0.37, j ? 0.09 : 0.46, j ? 0.26 : 0.105);
-      cushion.position.set(j * 0.34, j ? -0.035 : 0.035, j ? 0.08 : 0);
-      chair.add(cushion);
-    }
-    for (let i = -2; i <= 2; i++) {
-      const stud = new T.Mesh(new T.SphereGeometry(0.011, 8, 6), gold);
-      stud.position.set(i * 0.11, 0.315 - i * i * 0.013, 0.08);
-      chair.add(stud);
-    }
-    const base = new T.Mesh(new T.SphereGeometry(1, 24, 16), hide);
-    base.position.set(0, -0.23, 0.19);
-    base.scale.set(0.345, 0.097, 0.345);
-    chair.add(base);
-    for (const dx of [-0.21, 0.21])
-      for (const dz of [0, 0.36]) {
-        const foot = new T.Mesh(
-          new T.CylinderGeometry(0.039, 0.023, 0.42, 12),
-          wood,
-        );
-        foot.position.set(dx, -0.46, dz);
-        chair.add(foot);
-      }
-    chair.position.set(-1.4 * Math.sin(a), 0.025, -1.4 * Math.cos(a));
-    chair.rotation.y = a;
-    scene.add(chair);
+    const copy = seat.clone();
+    copy.position.set(-1.778 * Math.sin(a), -0.025, -1.778 * Math.cos(a));
+    copy.rotation.y = a;
+    scene.add(copy);
   }
   for (const [x, z, y, r] of [
-    [-1.48, -1.66, 0.12, 0.157],
+    [-1.37, -1.82, 0.088, 0.154],
     [0.05, -0.01, 2.57, 0.46],
   ]) {
-    const lamp = new T.PointLight(0xffaa53, 1.22, 3);
+    const lamp = new T.PointLight(0xffb363, 0.86, 3);
     lamp.position.set(x, y - 0.09, z);
     scene.add(lamp);
     const shade = mesh(
@@ -263,12 +282,84 @@ export function club(scene, redraw, small) {
       z,
     );
     if (x < 0) {
-      mesh(new T.CylinderGeometry(0.018, 0.026, 0.54), gold, x, y - 0.35, z);
+      const silk = painted(512, 128, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "#94521a");
+        g.addColorStop(0.3, "#ffcb7d");
+        g.addColorStop(0.76, "#ffedc0");
+        g.addColorStop(1, "#ce8f49");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        for (let k = 0; k < w; k += 6) {
+          ctx.fillStyle = "#54180228";
+          ctx.fillRect(k, 0, 1, h);
+          ctx.fillStyle = "#fff5d042";
+          ctx.fillRect(k + 2, 0, 1, h);
+        }
+      });
+      shade.material = new T.MeshBasicMaterial({ map: silk });
+      for (const sign of [-1, 1])
+        mesh(
+          new T.TorusGeometry(r * (sign === 1 ? 0.68 : 1), 0.004, 6, 48),
+          gold,
+          x,
+          y + sign * r * 0.465,
+          z,
+        ).rotation.x = -Math.PI / 2;
+      const foot = [
+        [0.09, -0.48],
+        [0.095, -0.463],
+        [0.075, -0.45],
+        [0.046, -0.447],
+        [0.042, -0.412],
+        [0.032, -0.41],
+        [0.028, -0.375],
+        [0.017, -0.369],
+        [0.015, -0.17],
+        [0.034, -0.155],
+        [0.035, -0.13],
+        [0.016, -0.11],
+        [0.013, 0],
+      ];
+      mesh(
+        new T.LatheGeometry(
+          foot.map((p) => new T.Vector2(...p)),
+          40,
+        ),
+        gold,
+        x,
+        y,
+        z,
+      );
+      mesh(
+        new T.CylinderGeometry(0.052, 0.066, 0.62, 28),
+        wood,
+        x,
+        y - 0.84,
+        z,
+      );
+      mesh(
+        new T.TorusGeometry(0.391, 0.003, 8, 80),
+        gold,
+        x,
+        y - 0.479,
+        z,
+      ).rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 3; i++) {
+        const book = mesh(
+          new T.BoxGeometry(0.155, 0.03, 0.195),
+          mat([0x2a1c11, 0x69361e, 0x2c362c][i]),
+          x + 0.181,
+          y - 0.465 + i * 0.031,
+          z - 0.03,
+        );
+        book.rotation.y = 0.18 * i;
+      }
       mesh(new T.CylinderGeometry(0.4, 0.41, 0.08, 48), wood, x, y - 0.52, z);
-      mesh(new T.CylinderGeometry(0.11, 0.14, 0.06, 48), gold, x, y - 0.45, z);
+
       const halo = painted(128, 128, (ctx) => {
         const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-        g.addColorStop(0, "#ffbe6799");
+        g.addColorStop(0, "#ffbe6744");
         g.addColorStop(1, "#ff9f3700");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 128, 128);
@@ -280,25 +371,26 @@ export function club(scene, redraw, small) {
           depthWrite: false,
         }),
       );
+      glow.scale.set(0.55, 0.49, 1);
       glow.position.set(x, y, z + 0.24);
       scene.add(glow);
     } else shade.material = gold;
   }
   scene.add(new T.HemisphereLight(0xffefde, 0x927766, 0.29));
-  const key = new T.SpotLight(0xfff6e9, 8.2, 5, 0.69, 0.92, 2);
+  const key = new T.SpotLight(0xfff9ee, 9.1, 5, 0.69, 0.92, 2);
   key.position.set(-0.45, 1.67, -0.28);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(small ? 512 : 1024);
   key.shadow.camera.near = 0.2;
   key.shadow.bias = -0.00018;
   scene.add(key, key.target);
-  const rim = new T.PointLight(0xb9d9ff, 3, 5);
+  const rim = new T.PointLight(0xa6cfff, 4.4, 5);
   rim.position.set(1.8, 0.95, -1.7);
   scene.add(rim);
   const wallLamp = new T.PointLight(0xffae67, 1.04, 3);
-  wallLamp.position.set(0.5, 0.28, -2.45);
+  wallLamp.position.set(0.36, 0.46, -2.45);
   scene.add(wallLamp);
   mesh(new T.BoxGeometry(2.55, 0.62, 0.25), wood, 2.85, -0.81, -2.68);
-  scene.fog = new T.FogExp2(0x160e09, 0.095);
+  scene.fog = new T.FogExp2(0x0a0809, 0.128);
   return felt;
 }

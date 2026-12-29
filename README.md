@@ -2,6 +2,8 @@
 
 这是从 [dt-guandan](https://github.com/Dexterche598/dt-guandan) 的 5c25bb9 分出的独立三维开发版。保留原项目历史，未发布到正式服。原交接文档和原有线上测试记录对应旧版本。当前仓库仍保留上游的 Cloudflare 配置，请仅作本地开发使用。
 
+![三维大厅](docs/club-lobby.png)
+
 ![本地 WebGL 实机画面，使用固定测试牌局](docs/round-table.png)
 
 在桌布空白处拖动可改变俯角和左右方向，滚轮调整距离。设置内可单独调整俯角、方向、距离、视野并恢复默认机位。对局使用 WebGL 2，若无法创建三维上下文会切换到兼容视图。
