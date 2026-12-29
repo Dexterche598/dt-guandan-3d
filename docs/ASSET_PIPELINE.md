@@ -30,7 +30,7 @@ node --test test/furniture.test.js
 
 ## 坐标与约定
 
-单位米，Blender 为 Z 向上、近座位于 −Y。导出 Y-up 后坐标为 (x, z, −y)。glTF 的近、右、远、左依次为 +Z、+X、−Z、−X。web/furniture.js 将 TableCenter 归零并消除其朝向偏移，按每旧场景单位 0.70 米统一缩放，再取节点世界位置和旋转。切换房间资产可在 loadFurniture 的配置传入新 url 与 metresPerUnit。保持节点命名及材质契约，现阶段切换需重新初始化页面。
+单位米，Blender 为 Z 向上、近座位于 −Y。导出 Y-up 后坐标为 (x, z, −y)。glTF 的近、右、远、左依次为 +Z、+X、−Z、−X。web/furniture.js 将 TableCenter 归零并消除其朝向偏移，按每旧场景单位 0.70 米统一缩放，再取节点世界位置和旋转。切换房间资产可在 loadFurniture 的配置传入 url、salon 与 metresPerUnit。保持节点命名及材质契约，现阶段切换需重新初始化页面。
 
 | 节点 | 用途 |
 | --- | --- |
@@ -44,3 +44,23 @@ node --test test/furniture.test.js
 ## 材质及来源
 
 新桌和牌架由项目脚本原创，无外部模型、HDRI 或下载贴图。Baize、Hide、Walnut 各有 sRGB 基色、切线法线及粗糙度和金属度数据。绒布基色 2048²，木、皮基色和法线 1024²，数据图 512²。全部嵌入源文件和 GLB。木纹沿圆周展开，第二 UV 层为后续烘焙预留，尚未制作光照贴图。黄铜采用独立金属材质。既有程序化房间贴图沿用仓库资源，历史插画和照片许可见 web/art/credits.html，已停用角色主题。Three.js r180、GLTFLoader 和 BufferGeometryUtils 使用随模块附带的 MIT 许可。
+
+## 座椅、吊灯与杯具
+
+assets/salon.blend 与 web/art/salon.glb 是第二组原创资产。仅重新导出已保存的手工编辑时使用以下命令。
+
+```powershell
+& $env:BLENDER_EXE -b --factory-startup --python-exit-code 1 -P scripts/export-salon.py | Out-Host
+if ($LASTEXITCODE) { throw "Salon export failed" }
+node --test test/furniture.test.js
+```
+
+若确认要按参数**重建并覆盖源文件**，改用 scripts/salon.py，它会自动执行导出和回读。保持根节点缩放为 1、旋转归零，零件直接挂在对应根节点。导出后用 GLTFLoader 和 Blender 分别检查。
+
+| 根节点 | 制作与装配约定 |
+| --- | --- |
+| ClubChair | 原点在靠背下方地面，局部 −Y 向桌心。保留 Seat pad 和四个 Shoe 网格名。座垫顶 0.465 m，椅背顶 1.142 m。按座位半径 1.15 m、桌沿半径 0.812 m 和裙板底高 0.655 m 做保守顶点检查，最小余量 36 mm。修改主桌后同步复核导出脚本的边界 |
+| LibraryPendant | 原点在玻璃下沿中央，按 Light_Main 高度置于桌心正上方。24 格彩玻璃、黄铜收口、铅条和漫射底板。主光水平位置保留原偏移 |
+| CoffeeSet | 原点在杯垫底面，随边桌台面定位。包含釉面杯身、杯柄、内衬、金线、咖啡液面和皮革杯垫，总高 84 mm |
+
+Oxblood 和 Cordovan 复用 Hide 的法线、粗糙度，Carved walnut 复用 Walnut 的基色。模型单独打开时只有 PBR 参数、顶点色和双 UV。拉扣凹陷使用几何和顶点色衰减，玻璃发光纹理在运行时生成。书架、窗景、壁画和地毯按固定种子构建，墙板、书脊和边桌书册共用一次实例化绘制。每个零件独立保留 UV1，暂未制作整屋光照图。

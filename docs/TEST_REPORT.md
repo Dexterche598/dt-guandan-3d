@@ -1,4 +1,34 @@
-# 本机验收 · 2026-12-29
+# 本机验收 · Phase 2 · 2026-12-30
+
+本轮实现 8acaa62。环境沿用下方 Phase 1 的 Windows、Blender 5.2.6 与无头 Edge，游戏服务在 127.0.0.1:18790。使用本机 WebSocket 和临时测试房间。没有部署。
+
+| 检查 | 实测 |
+| --- | --- |
+| 模型 | Blender 后台生成、保存、重开、导出与回读成功。椅子 42,288、吊灯 12,480、杯具 3,264 个三角面。椅脚落地、坐面 465 mm、保守净距 36 mm。salon.glb 2,214,824 字节 |
+| 代码与构建 | pnpm run check 及 pnpm test 27/27 通过。新增 GLTFLoader 实际解析、UV、顶点色、尺寸、合批后四组椅子材质及克隆共享检查。Wrangler dry-run 读取 49 个静态文件，Worker 打包 28.43 KiB，gzip 8.44 KiB |
+| salon.cjs | 大厅四个机位、拖动及滚轮、Esc 和按钮返回、保留对局设置、390 竖屏、320 窄屏控件边界通过。仅损坏 salon.glb 后保留胡桃木桌与开局 27 张牌。初测连续补位和准备发生一次开局超时，改为满员确认后关窗，复测通过 |
+| spatial.cjs | 正常及损坏主桌两条路径在下列 Phase 1 的八种尺寸各逐张命中 27 张。高低近机位、不同余牌数、画质切换和 WebGL 恢复通过。检查高位截图确认吊灯不再入镜 |
+| 联机与交互 | bots.cjs 普通难度，一名脚本玩家加三个机器人，完成结算并进入下一副。browser.cjs 四个玩家上下文与一个观众建房、准备、刷新、出牌通过。layout.cjs 十种尺寸无按钮遮挡或溢出，滑选、触控、聊天等通过。encore.cjs 兼容与三维客户端混合开局通过 |
+
+## 游戏截图
+
+| 机位 | Phase 1 | Phase 2 |
+| --- | --- | --- |
+| 大厅 | [上一版](phase1/after/lobby.png) | [新版](phase2/lobby.png) |
+| 固定手牌 | [上一版](phase1/after/four.png) | [新版](phase2/four.png) |
+| 低位 | [上一版](phase1/after/low.png) | [新版](phase2/low.png) |
+| 高位 | [上一版](phase1/after/high.png) | [新版](phase2/high.png) |
+| 竖屏 | [上一版](phase1/after/w390.png) | [新版](phase2/w390.png) |
+
+[全景](phase2/room.png) · [竖屏预览](phase2/room-mobile.png) · [座椅](phase2/seat.png) · [吊灯](phase2/lamp.png) · [边桌](phase2/side.png) · [实战](phase2/live.png) · [结算](phase2/settlement.png) · [仅家具回退](phase2/seat-fallback.png) · [主桌回退](phase2/fallback.png)
+
+实战和结算取自两次本机随机发牌。结算所在的完整对局开始于边桌书籍最后一次细化前。细化后另跑了机器人开局、重连、理牌和出牌，以及正常与损坏主桌两次完整的空间测试。
+
+## 1080p 性能
+
+沿用下方采样方式，RTX 5070 Ti Laptop GPU，中档，拖动镜头 60 帧。正常平均间隔 5.65 ms，约 177 帧/秒，单帧峰值 **124 次绘制、452,080 三角面**。主桌损坏回退平均 5.56 ms，峰值 100 次绘制、349,078 三角面。两条路径均低于 150 次及 50 万面的初步预算。正常加载时主桌和家具的本地请求分别为 37.7 和 99.4 ms。采样时另有浏览器回归在运行，这些数值只反映本机短时情况。请求时长不含模型解析、GPU 上传和首次着色器编译。
+
+# 本机验收 · Phase 1 · 2026-12-29
 
 代码 dd354e8，基线 c31482a。Windows，Node 24.22.3，pnpm 11.25.0，Git 2.56.0.windows.4，Blender 5.2.6 LTS。未发布。初次沙箱回环访问 EACCES，Wrangler 访问父目录失败，放行本地操作后重新执行成功。
 
@@ -39,6 +69,7 @@ Edge 无头、ANGLE D3D11、RTX 5070 Ti Laptop GPU，1920×1080，中画质，�
 ```powershell
 $env:DT_URL='http://127.0.0.1:8788'
 $env:DT_SHOTS='dist/shots'
+node test/salon.cjs
 node test/spatial.cjs
 $env:DT_FALLBACK='1'
 $env:DT_SHOTS='dist/fallback'
