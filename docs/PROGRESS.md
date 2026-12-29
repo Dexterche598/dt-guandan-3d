@@ -1,5 +1,13 @@
 # 进度
 
+## 2026-12-30 · Phase 4 渐进迁移完成
+
+feature/walnut-table-glb 先以 014a8c7 保存上轮 49 个文件，再以 4d00c89 提交新入口与回归测试。仅本地提交，沿用历史 Codex 作者，未更改 Git 配置。并行的纸张材质与手牌照明修改未纳入上述提交。
+
+- React + TypeScript 接管大厅、绒布选择、四机位控件，Zustand 存放界面状态。Vite 编译新入口，原生入口与对局渲染继续共用。Node 与 Workers 本地验证通过，未部署。
+- 34 项测试及构建通过。新旧客户端同桌、20 次视图切换、两条路径共 432 次逐张拾取、十种布局通过。[新大厅](phase4/migration/lobby.png) · [同桌](phase4/migration/mixed.png) · [测试与性能](TEST_REPORT.md)。
+- 下一步按 Phase 5 拆分设置与加载反馈，保留原生兼容和服务器投影边界。先核对工作区的并行改动，详见[交接](HANDOVER.md)。
+
 ## 2026-12-30 早晨 · Phase 3 首轮与 Phase 4 场景管理
 
 从干净的 feature/walnut-table-glb、e221b14 开始。远端 feature/round-table-3d 仍为 c31482a。成果保存在本地工作树和暂存区。Git 缺少作者配置，自动审批拒绝使用临时占位身份，未生成新提交。未推送、未部署。

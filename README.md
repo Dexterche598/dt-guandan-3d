@@ -6,7 +6,7 @@
 
 大厅或牌局中打开「偏好设置 → 牌桌视图」，可以在三维牌室和兼容牌桌之间切换。当前房间、手牌和已选牌保留。浏览器记住视图选择。刷新或断线重连会直接恢复当前牌面。关闭动画后，发牌和理牌也会直接到位。
 
-![新版大厅](docs/phase2/lobby.png)
+![React 大厅](docs/phase4/migration/lobby.png)
 
 ![本机 Node 牌局从兼容视图切回三维，保留选牌](docs/phase4/live.png)
 
@@ -38,6 +38,16 @@
 
 
 ## Windows 试玩
+
+新版使用 Vite、TypeScript、React 和 Zustand。在项目根目录执行下列命令，打开 http://127.0.0.1:8788/ 。服务同时提供构建后的客户端和本地房间，修改源码后重新构建。
+
+```powershell
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build
+pnpm start:client
+```
+
+开发时也可先用 `pnpm start` 启动原生页面与房间，再另开终端运行 `pnpm dev:client`。打开 Vite 给出的本机地址，默认端口 5173。运行 `pnpm preview` 可在默认 4173 预览已构建的页面。两者会转发本地建房和 WebSocket 请求。更改后端端口时，在 Vite 终端用 DT_BACKEND_PORT 指定对应端口。浏览器按端口隔离本地身份，重连请用原入口。
 
 已安装依赖的项目可双击 start.cmd，在浏览器打开 http://127.0.0.1:8788 。保持窗口打开，按 Ctrl+C 停止。源码包解压后需要 Node.js 24.12+、pnpm 11 和首次安装所需的网络。建议先在项目目录执行 pnpm install --frozen-lockfile --ignore-scripts。
 
@@ -78,7 +88,7 @@
 
 ## 验证与限制
 
-32 项自动测试覆盖 100 副规则流程、三档各 30 副机器人升级模拟、难度权限、贡牌、两桌 10 连接、身份投影、理牌分组、牌面点数、实体牌、提示、模型与场景卸载。Edge 中验证了四人对局、观战、刷新恢复和 27 张手牌布局。手机尺寸和触摸通过浏览器模拟。
+34 项自动测试覆盖 100 副规则流程、三档各 30 副机器人升级模拟、难度权限、贡牌、两桌 10 连接、身份投影、理牌分组、牌面点数、实体牌、提示、模型、预览状态与场景卸载。构建后可运行 `node test/migration.cjs` 检查[三种入口同桌](docs/phase4/migration/mixed.png)。手机尺寸和触摸通过浏览器模拟。
 
 修改 src/scene.ts 后执行 `pnpm sync-scene`。本机运行 `node test/motion.cjs` 验证发牌、选牌、理牌、出牌及重连，`node test/switch.cjs` 检查异步加载中卸载和对局内切换。见[实测数据及截图](docs/TEST_REPORT.md)。
 

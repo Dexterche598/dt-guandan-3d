@@ -1,3 +1,20 @@
+# 本机验收 · Phase 4 迁移 · 2026-12-30
+
+实现 4d00c89，基线 014a8c7。Windows，Node 24.22.3，pnpm 11.25.0，Vite 7.3.8，React 19.3.1，Zustand 5.1.1，无头 Edge。运行期间出现并行的牌面和灯光编辑。按提交内容另取隔离副本验证，离线冻结锁文件安装、pnpm build（含 pnpm run check）、pnpm test 34/34、test/migration.cjs 和 Wrangler 本地试构建通过。含并行编辑的工作树另跑构建与 34 项测试通过。
+
+| 检查 | 结果 |
+| --- | --- |
+| 构建与后端 | Vite 编译 54 个模块。入口 JS 257.10 kB，gzip 84.89 kB。Three.js 核心与渲染器分别 229.21 和 322.05 kB。Wrangler dry-run 读取构建版 21 个文件，原生版 53 个，Worker 28.43 KiB，gzip 8.44 KiB。未部署 |
+| 混合入口 | test/migration.cjs 使用内存 SQLite。预览构建版、Vite 开发版和原生页面与一台机器人同桌。验证昵称、绒布、四机位、Esc 焦点、27 张牌、10+、连续八次理牌保留选牌、刷新恢复及三个 GLB 字节一致。未记录控制台错误 |
+| 回环服务 | Node 构建版与本机 Workers 模拟器分别通过 test/browser.cjs 的四玩家和观战、刷新及出牌。模拟器另通过 test/online.test.js 的两房十连接、隔离和重连。原生入口通过 test/motion.cjs 和 test/salon.cjs |
+| 画面与输入 | 构建版通过 test/salon.cjs、test/encore.cjs、test/layout.cjs。四机位、单独损坏家具或牌盒、三维模块失败回退、兼容与三维同桌、十种布局、触摸和滑选通过 |
+| 拾取与性能 | test/spatial.cjs 正常和主桌损坏路径各八种尺寸逐张命中，合计 432 次。1080p 中档 60 帧拖动，正常 5.84 ms、128 次绘制、455,470 三角面，回退 5.63 ms、100 次绘制、349,078 三角面。存在并行测试，属短时采样 |
+| 生命周期 | test/switch.cjs 分别在三种 GLB 加载中卸载，旧响应未重新挂载。同一局交替切换 20 次，旧上下文失效、监听数恢复、27 个 ID 与选择不变。十次重进均为 59 个几何体、58 张纹理。强制 GC 后 JS 堆依次为 9.49、9.80、9.90、10.00、10.06、10.22、10.28、10.30、10.35、10.37 MiB。未测显存或长期稳定性 |
+
+[迁移前固定手牌](phase4/four.png) · [迁移后固定手牌](phase4/migration/four.png) · [新版大厅](phase4/migration/lobby.png) · [三入口混合开局](phase4/migration/mixed.png) · [切换后保留选牌](phase4/migration/live.png) · [390 竖屏](phase4/migration/w390.png)
+
+在仓库根目录使用下方 NODE_PATH。运行 pnpm build 后，node test/migration.cjs 会自行启停内存服务。其他脚本使用 DT_URL 指向本机测试端口。设置 DT_CYCLES=10 后运行 node test/switch.cjs 可重做 20 次切换。test/motion.cjs 依赖未压缩的源码探针，使用原生入口。Workers 使用 `pnpm exec wrangler dev --local --ip 127.0.0.1 --port 18836 --assets dist/client --persist-to dist/worker-migration-state`。
+
 # 本机验收 · Phase 3 与 Phase 4 首轮 · 2026-12-30 早晨
 
 基线 e221b14。Windows、Node 24.22.3、pnpm 11.25.0、Blender 5.2.6、无头 Edge，使用本机内存数据库。阶段前和 Phase 3 的 pnpm run check、27 项测试均通过。Phase 4 最后一次检查和 32/32 测试通过。新增主客视图隐私边界、牌盒读取、异步挂载冲突、异常重试与共享资源释放。11–27 张时对手和观众投影不变，10 张恢复准确计数。两次 Wrangler dry-run 分别读取 49 和 52 个文件，Worker 均为 28.43 KiB，gzip 8.44 KiB。未发布。

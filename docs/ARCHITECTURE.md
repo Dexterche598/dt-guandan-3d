@@ -1,5 +1,13 @@
 # 运行结构
 
+## Phase 4 客户端
+
+Vite 使用 client/index.html 和 client/main.ts。vite.config.ts 将共享控制器 web/app.js 引用的 lobby.js 和 scene.js 分别指向 client/lobby.tsx 与 src/scene.ts。原生入口 web/index.html 直接加载 web/app.js，使用 web/lobby.js 与生成的 web/scene.js。两条路径共享规则、动作、HUD、CSS、Three.js 镜头和资源卸载逻辑。修改 src/scene.ts 后仍要执行 pnpm sync-scene。
+
+React 在 #home 内挂载，渲染昵称框、入口、绒布和四机位控件。client/store.ts 按页面创建 Zustand store，仅保存主题编号、加入中、预览可用性、当前机位与重置序号。web/tour.js 挂载时订阅机位，卸载时取消订阅，拖动和缩放保留在场景内。WebSocket 和实体牌留在原有控制器。偏好设置和对局弹窗仍由原生模块管理。
+
+pnpm build 生成 dist/client，Three.js 核心和渲染器随三维模块延后请求。素材按清单复制到 /art，包含三份 GLB。依赖许可在 licenses.md 和 three-license.txt。src/local.js 的 --client 分支允许加载哈希命名的 JS 和 CSS。Vite 开发和预览代理保留 Host 与 Origin，只转发 /api/ 和 /ws/ 到本机。Wrangler 保留原配置，可用 --local --assets dist/client 运行构建版。
+
 ## 房间
 
 浏览器用 POST /api/create 建房，向 /ws/六位房号 发 join，使用房间独立的本地身份恢复座位。web/app.js 只发操作意图及版本 v。src/room.ts 的 processMessage 校验并处理草稿，project 为各连接生成视图。只有成功操作才写回。观众无手牌，超过十张的余量是 null，牌架最多展示三张示意背面。聊天走独立逻辑，尚无消息去重。
