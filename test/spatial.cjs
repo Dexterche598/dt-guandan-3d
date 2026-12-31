@@ -222,8 +222,10 @@ const { chromium } = require("playwright");
       window.loss.loseContext();
     });
     await p.waitForSelector("body:not(.spatial) .hand");
+    await p.waitForSelector('#loading:has-text("三维画面中断")');
     await p.waitForTimeout(250);
     await p.evaluate(() => window.loss.restoreContext());
+    await p.waitForSelector("#loading:empty", { state: "attached" });
     await ready();
     await p.waitForTimeout(450);
     if ((await p.locator(".hand [data-card]").count()) !== 27)

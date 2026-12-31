@@ -1,3 +1,41 @@
+# 本机验收 · Phase 5 · 2026-12-31
+
+起点为 feature/walnut-table-glb 的 1703985，工作区干净。本轮使用 Windows、Node 24.22.3、pnpm 11.25.0、无头 Edge 和 RTX 5070 Ti Laptop GPU。仅连接 127.0.0.1，未部署。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 构建与单测 | pnpm run check、pnpm test 39/39、pnpm build 通过。Vite 58 个模块，入口 JS 从 257.10 kB 增至 263.05 kB，gzip 从 84.89 增至 86.70 kB。Wrangler 原生资源 dry-run 通过，Worker 28.43 KiB，gzip 8.44 KiB |
+| 本机 Node 内存房间 | migration 测试[构建版、开发版、原生入口与机器人同桌](phase5/mixed.png)，快速理牌 8 次后刷新仍是原手牌。browser 五个上下文覆盖观战、刷新、出牌。bots 使用 DT_FULL=1 完成普通难度三名机器人一整副，[真实结算](phase5/settlement.png)后再次准备，下一副进入出牌阶段 |
+| 设置和交互 | 设置[改前](phase5/before/settings.png)、[改后](phase5/settings.png)、[竖屏](phase5/portrait-settings.png)。phase5 检查 1440×810、390×844、568×320 无面板横向溢出或底部按钮遮住说明。开启音效后验证 Web Audio 播放节点启动。layout 十种尺寸、触摸、选牌、提示、设置与聊天通过。encore 混合牌桌、salon 四机位与家具失败回退通过 |
+| 固定投影 | phase5 用 Playwright 延迟三段 GLB、损坏牌盒、模拟断线并恢复同版本，已选实体保留。验证合法还贡按钮和发送的实体 ID、下一副级牌、观众无手牌且四家仅显示 10+。见[加载](phase5/loading.png)、[断线](phase5/offline.png)、[还贡](phase5/tribute.png)、[固定结算](phase5/finish.png)。这些截图为 Edge 实际渲染，使用可重复的测试数据 |
+| 拾取和镜头 | spatial 正常及 DT_FALLBACK=1 各八尺寸 × 27 张，共 432 次命中。14+13、六种余牌数、三档画质、上下文丢失提示与恢复通过。固定牌局[改前](phase5/before/four.png)、[改后](phase5/four.png)、[低机位](phase5/low.png)、[高机位](phase5/high.png)、[横屏](phase5/w844.png)、[竖屏](phase5/w390.png)。移动尺寸均为模拟 |
+| 1080p 中档拖动 | 60 帧平均间隔 5.55 ms，峰值 130 次绘制、433,422 三角面。主桌回退为 5.93 ms、102 次、327,030 三角面。短测有并行任务，不能外推持续性能 |
+| 加载与资源释放 | switch 在三个加载阶段分别卸载，提示清除、过期响应不回挂。DT_CYCLES=10 交替 20 次，27 个 ID 与选择保持，旧上下文失效，监听数恢复，无控制台错误。本次十个恢复点均为 61 个几何体、56 张纹理，强制回收后 JS 堆 9.61 至 10.54 MiB，长时趋势待测 |
+| 动画 | motion 在打包版第一次运行因源码探针未命中而无数据。原生和 Vite 开发入口复测通过。后者发牌 828 ms、选中 167 ms、取消 160 ms、理牌 283 ms、出牌 350 ms。刷新与断线恢复无重播，三家示意牌背共 9 张 |
+
+本机复测先执行 `pnpm build`。单独终端启动构建版内存房间，运行完关闭该进程。原生版改为 `client:false`。migration 自建服务，motion 要求源码入口。
+
+```powershell
+node --input-type=module -e "import {server} from './src/local.js'; server(':memory:',{client:true}).listen(18795,'127.0.0.1')"
+```
+
+另一终端按本机 Playwright 位置设置 NODE_PATH。截图可设置 DT_SHOTS 为新的输出目录，避免覆盖历史截图。
+
+```powershell
+$env:NODE_PATH="$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules"
+$env:DT_URL="http://127.0.0.1:18795"
+node test/phase5.cjs
+node test/migration.cjs
+node test/spatial.cjs
+$env:DT_FALLBACK="1"
+node test/spatial.cjs
+Remove-Item Env:DT_FALLBACK
+$env:DT_CYCLES="10"
+node test/switch.cjs
+$env:DT_FULL="1"
+node test/bots.cjs
+```
+
 # 本机验收 · 纸牌建模与光影 · 2026-12-30
 
 在 feature/walnut-table-glb 上使用 Node 24.22.3、pnpm 11.25.0、无头 Edge、RTX 5070 Ti Laptop GPU 和本机内存 SQLite。开始时 014a8c7 工作树含入口迁移，验收时 HEAD 为 f5c3a66。改前重新截取的固定牌局与 [phase4/four.png](phase4/four.png) 逐字节相同。对比[改后](paper/four.png)、[改前选中](paper/before-raised.png)、[改后选中](paper/raised.png)和大厅[改前](paper/before-lobby.png)、[改后](paper/lobby.png)。

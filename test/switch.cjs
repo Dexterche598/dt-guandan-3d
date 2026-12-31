@@ -68,10 +68,16 @@ const assert = require("node:assert/strict");
       );
       await mode(true);
       await pending;
+      await p.waitForFunction(
+        (n) =>
+          document.querySelector("#loading").textContent.includes(n + " / 3"),
+        ["walnut", "salon", "case"].indexOf(file) + 1,
+      );
       await p.evaluate(
         () => (window.previous = document.querySelector("#table")),
       );
       await mode(false);
+      await p.waitForSelector("#loading:empty", { state: "attached" });
       resume();
       await p.waitForTimeout(1000);
       assert.equal(

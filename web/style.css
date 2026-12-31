@@ -420,7 +420,7 @@ h1 span {
     var(--serif);
   text-shadow: 0 1px 4px #231707;
 }
-footer {
+#home footer {
   position: absolute;
   bottom: 5.6%;
   left: 8%;
@@ -1314,7 +1314,7 @@ time {
     font-size: clamp(10px, 1.4vw, 13px);
     top: 5%;
   }
-  footer {
+  #home footer {
     font-size: clamp(10px, 1.5vw, 13px);
     left: 2%;
     right: 2%;
@@ -1420,7 +1420,7 @@ time {
   .caption {
     margin-bottom: 6cqw;
   }
-  footer {
+  #home footer {
     bottom: 4.8%;
     left: 3%;
     right: 3%;
@@ -2425,4 +2425,171 @@ dialog .lens span {
   #home .profile input {
     width: 5em;
   }
+}
+
+/* Room feedback is independent of chat notices and never intercepts a card. */
+#loading:not(:empty) {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 5dvh;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: clamp(12px, 1vw, 16px);
+  color: #fff4d9;
+  background: #0e211eef;
+  border: 1px solid #b6996288;
+  padding: 0.55em 1em;
+  border-radius: 5px;
+  box-shadow: 0 4px 15px #0005;
+}
+#loading b {
+  color: var(--gold);
+  margin-right: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+#room:not([hidden]) ~ #loading {
+  top: 9dvh;
+  bottom: auto;
+}
+#room.offline #network {
+  color: #ffd296;
+}
+
+#room .finish,
+#room .tribute {
+  overflow-wrap: anywhere;
+}
+#room .tribute {
+  text-shadow: 0 2px 4px black;
+}
+#room .tribute b {
+  color: var(--gold);
+}
+dialog:has(.settingsGrid) {
+  width: min(740px, 94vw);
+  padding: clamp(16px, 2vw, 30px);
+  background: linear-gradient(120deg, #1c3931, #102721 65%, #0f201d);
+  font-size: clamp(14px, 1.1vw, 17px);
+}
+dialog:has(.settingsGrid) header {
+  margin: 0 0 1em;
+  padding-bottom: 0.7em;
+  border-bottom: 1px solid #b6996266;
+}
+.settingsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 2.6em;
+}
+.settingsGrid section {
+  min-width: 0;
+}
+.settingsGrid h3 {
+  margin: 0 0 0.9em;
+  font: 700 1.16em var(--serif);
+  color: var(--gold);
+}
+.settingsGrid label {
+  min-height: 2.6em;
+  font-weight: 500;
+  gap: 0.7em;
+}
+.settingsGrid select {
+  width: 56%;
+  padding: 0.5em 0.7em;
+}
+.settingsGrid .lens {
+  min-height: 2em;
+}
+.settingsGrid .lens span {
+  min-width: 3em;
+  color: #f6db9e;
+  font-variant-numeric: tabular-nums;
+}
+.settingsGrid p {
+  font-size: 0.86em;
+  color: #b2c8bc;
+}
+.settingsGrid .settingsActions {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #b6996266;
+  margin-top: 1.15em;
+  padding-top: 1em;
+}
+.settingsGrid [data-action="credits"] {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #cfdbd1;
+  padding-left: 0;
+}
+.settingsGrid :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 630px) {
+  .settingsGrid {
+    grid-template-columns: 1fr;
+    row-gap: 1em;
+  }
+  .settingsGrid .settingsActions {
+    margin-top: 0;
+  }
+  .settingsGrid label {
+    margin: 0.48em 0;
+  }
+  #room:not([hidden]) ~ #loading {
+    top: 13dvh;
+  }
+}
+@media (max-height: 500px) {
+  #room:not([hidden]) ~ #loading {
+    top: 12dvh;
+    font-size: 11px;
+  }
+}
+
+#room.offline .actions {
+  opacity: 0.55;
+}
+#room.offline #network {
+  white-space: nowrap;
+}
+#room .tribute strong {
+  color: var(--gold);
+}
+#room .tribute p {
+  margin: 0.4em auto;
+}
+#room .tribute .giver {
+  display: inline-block;
+  max-width: 7em;
+  vertical-align: bottom;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#room .finish {
+  color: #fff3d8;
+}
+@media (max-width: 630px) {
+  #home:not([hidden]) ~ #loading {
+    top: 13dvh;
+  }
+}
+@media (max-height: 500px) {
+  #home:not([hidden]) ~ #loading {
+    top: 2dvh;
+    font-size: 11px;
+  }
+}
+
+#preferences > button {
+  width: 100%;
+  margin: 0.5em 0;
 }

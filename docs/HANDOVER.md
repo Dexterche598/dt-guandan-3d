@@ -1,14 +1,14 @@
 # 三维开发交接
 
-先读根目录 AGENTS.md，执行 git status -sb、git diff --cached --stat、git log -3 --oneline、git ls-remote --heads origin。沿 feature/walnut-table-glb 继续。Phase 2 为 8acaa62、e221b14。Phase 3 与场景管理已提交 014a8c7，Phase 4 迁移为 4d00c89。曾发现并行编辑 web/paper.js 和 web/table.js 的牌边、灯光，请按实时 Git 状态保留。不要根据远端 c31482a 重置。
+先读根目录 AGENTS.md，执行 git status -sb、git diff --cached --stat、git log -3 --oneline、git ls-remote --heads origin。沿 feature/walnut-table-glb 继续。Phase 2 为 8acaa62、e221b14。Phase 3 与场景管理已提交 014a8c7，Phase 4 迁移为 4d00c89。曾发现并行编辑 web/paper.js 和 web/table.js 的牌边、灯光，请按实时 Git 状态保留。本轮开始时远端开发分支为 1703985。以实时 Git 记录为准，不要重置本地提交。
 
 ### 下一轮直接执行
 
-纸牌光影已在两个入口共用。先看[固定牌局](paper/four.png)、[抬牌](paper/raised.png)与[本轮实测](TEST_REPORT.md)。web/paper.js 的 sheet 生成手牌或桌牌，contactShadows 按同一拓扑读取变形后的边缘。调整网格时保持三种手牌弧度的顶点顺序一致，执行 test/paper.test.js 验证闭合。web/table.js 负责两组灯光、叠放间距及逐帧同步。用本机内存房间复跑 test/spatial.cjs 和 test/motion.cjs，下一步重点看跨排途中抬牌及移动设备斜视时的边缘。
+Phase 5 已在本地完成首轮。先看[构建版实战](phase5/mixed.png)、[实测](TEST_REPORT.md)和[运行结构](ARCHITECTURE.md)。设置与 HUD 的 React 实现在 client/display.tsx，原生后备在 web/display.js。web/preferences.js、hud-model.js、feedback.js 双入口共用。web/app.js 的选牌、倒计时、WebSocket 和 Three.js 布局仍依赖现有选择器。不得把凭证、隐藏手牌或渲染器放入 Zustand。
 
-1. 执行 pnpm build、pnpm test、node test/migration.cjs。最后一个脚本会自行启动临时内存房间、Vite 开发及预览入口。使用 pnpm start:client 试用构建版，pnpm start 保留原生页面。二者默认端口相同，任选其一。
-2. Phase 5 从 web/app.js 的 openPanel("settings") 开始。先整理共享偏好类型和取值范围，再做 React 设置控件，保留原生回退和现有 data-pref 选择器。接入三段资源加载与失败反馈，测试慢加载、断线和切换后恢复。不要把房间凭证或隐藏手牌放入 Zustand。
-3. 继续检查丢失上下文后手动卸载、前进后退缓存、跨排途中出牌和长时内存。修改 src/scene.ts 后执行 pnpm sync-scene。牌盒只需运行 scripts/case.py 无参数重导出。不要覆盖桌、座椅和牌盒源文件。[实测](TEST_REPORT.md) · [边界](KNOWN_ISSUES.md)。
+1. 执行 pnpm run check、pnpm test、pnpm build、node test/migration.cjs。后者自行创建内存房间及三入口。其他脚本先按[验收记录](TEST_REPORT.md)启动内存服务，DT_URL 只指向本机。test/phase5.cjs 使用构建版，test/motion.cjs 用原生或 Vite 开发入口。
+2. Phase 6 先读 src/room.ts 中 owner、project、act 及两个服务端适配器。先为房主离线、重连、观众尝试房主操作和多人同时恢复补测试。保持现有身份投影与两种存储兼容，房主移交策略应先明确时限和原房主返回后的权限。
+3. 继续做长时多人、真实移动设备、页面前进后退缓存、丢失上下文后主动卸载及跨排途中出牌检查。修改 src/scene.ts 后执行 pnpm sync-scene。牌面网格变化要复测 test/paper.test.js。不要覆盖原画、模型或旧工程。
 
 以 [进度](PROGRESS.md) 为准。当前仓库为 dt-guandan-3d，基于 feature/round-table-3d 继续。根目录 HANDOVER.md 和 HANDOVER-3D.md 只供追溯。仓库的 wrangler.jsonc 仍绑定正式服务，测试只连本机。
 

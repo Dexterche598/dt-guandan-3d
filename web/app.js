@@ -1,17 +1,18 @@
-import {
-  icon,
-  Card,
-  button as btn,
-  tool,
-  esc,
-  cloth,
-  suitsOrder,
-} from "./kit.js";
+import { icon, Card, button as btn, tool, esc } from "./kit.js";
 import { hints } from "./hints.js";
 import { arrange } from "./strategy.js";
 import { sceneHost } from "./scene.js";
-import { rank, ranks, shapes } from "./rules.js";
+import { ranks, shapes } from "./rules.js";
 import { mountLobby } from "./lobby.js";
+import { mountDisplay } from "./display.js";
+import { team, difficulties } from "./hud-model.js";
+import {
+  cameraOptions,
+  cameraValue,
+  preferences,
+  choice,
+} from "./preferences.js";
+import { feedback, cardSounds } from "./feedback.js";
 const $ = (id) => document.getElementById(id),
   panel = $("panel"),
   room = $("room"),
@@ -32,21 +33,28 @@ let ws,
   hintIndex = 0,
   drag;
 const prefKey = "dtPrefs";
-const palette = cloth;
-const pref = {
-  theme: 0,
-  pitch: 38,
-  yaw: 0,
-  distance: 184,
-  lens: 45,
-  quality: 1,
-  spatial: true,
-  seconds: 30,
-  rows: "auto",
-  smart: false,
-  motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  ...JSON.parse(localStorage[prefKey] || "{}"),
-};
+const pref = preferences(
+  localStorage[prefKey],
+  matchMedia("(prefers-reduced-motion: reduce)").matches,
+);
+const loading = document.createElement("div");
+loading.id = "loading";
+loading.setAttribute("role", "status");
+document.body.append(loading);
+const display = mountDisplay(room, loading);
+const progress = feedback(display.progress);
+const sound = cardSounds();
+function network() {
+  if (!connected) progress("offline");
+  else if (room.classList.contains("offline")) progress("online");
+  room.classList.toggle("offline", !connected);
+  for (const el of room.querySelectorAll(
+    '[data-action="ready"],[data-action="bots"],[data-action^="sit:"],#mode,#level',
+  ))
+    el.disabled = !connected;
+  const label = room.querySelector("#network span");
+  if (label) label.textContent = connected ? "在线" : "重连中";
+}
 const lobby = mountLobby(home, pref.theme);
 const nick = $("nickname");
 nick.value = localStorage.dtName || "玩家";
@@ -56,16 +64,18 @@ const urlCode = new URLSearchParams(location.search).get("room") || "";
 let table;
 const scenes = sceneHost(
   async () => {
+    progress("start");
     const { createTable } = await import("./table.js");
-    return () => createTable(room, pref, layout, lobby);
+    return () => createTable(room, pref, layout, lobby, progress);
   },
   (next) => {
     table = next;
+    if (!next) progress("");
     layout();
   },
   (error) => {
     console.warn("3D unavailable", error);
-    note("无法启用 WebGL，已使用兼容牌桌");
+    progress("unavailable");
   },
 );
 function loadTable() {
@@ -164,7 +174,7 @@ function enter(code, watch = false) {
         old?.players.every((p, j) => p?.online === data.players[j]?.online)
       ) {
         updateChat();
-        if ($("network")) $("network").innerHTML = network();
+        network();
         refreshSelection();
         return;
       }
@@ -202,7 +212,9 @@ function enter(code, watch = false) {
         room.hidden = true;
         home.hidden = false;
         state = null;
-        room.replaceChildren();
+        display.clear();
+        progress("leave");
+        room.classList.remove("offline");
         table?.update(null);
         retry = 0;
         selected = [];
@@ -212,7 +224,7 @@ function enter(code, watch = false) {
         return;
       }
       if (state) {
-        $("network").innerHTML = network();
+        network();
         refreshSelection();
       }
       timer = setTimeout(connect, Math.min(8000, 400 * 2 ** retry++));
@@ -236,98 +248,11 @@ const pending = () =>
   active() && state.game.tribute.some((t) => t.back == null);
 const mine = () => active() && !pending() && state.me === state.game.turn;
 const who = (i) => esc(state.players[i]?.name || "空位");
-const team = (j) => (j % 2 ? "红队" : "蓝队");
-const difficulties = { easy: "简单", normal: "普通", hard: "困难" };
-const network = () => icon("network") + (connected ? "在线" : "重连中");
-function seat(j) {
-  const { players, me, game: g, host } = state,
-    p = players[j],
-    isMe = j === me;
-  const pos = ["south", "east", "north", "west"][(j - Math.max(me, 0) + 4) % 4],
-    turn =
-      active() &&
-      (pending()
-        ? g.tribute.some((t) => t.to === j && t.back == null)
-        : j === g.turn);
-  let status = !p
-    ? ""
-    : !p.online
-      ? "离线"
-      : !active()
-        ? p.ready
-          ? "已准备"
-          : "未准备"
-        : g.order.includes(j)
-          ? ["头游", "二游", "三游"][g.order.indexOf(j)]
-          : turn
-            ? pending()
-              ? "还贡中"
-              : "出牌中"
-            : g.passes.includes(j)
-              ? "不出"
-              : "等待";
-  const rest =
-    p && active() && !g.order.includes(j)
-      ? isMe
-        ? g.hand.length
-        : g.remaining[j]
-      : null;
-  const label =
-    me < 0 ? team(j) : isMe ? "我" : (me + 2) % 4 === j ? "队友" : "对手";
-  return (
-    '<div class="player ' +
-    pos +
-    (turn ? " turn" : "") +
-    (!p ? " vacant" : "") +
-    '">' +
-    (p
-      ? '<div class="portrait">' +
-        (p.bot
-          ? '<span class="botTag" aria-label="机器人" title="机器人">AI · ' +
-            difficulties[state.difficulty ?? "normal"] +
-            "</span>"
-          : "") +
-        (turn
-          ? '<svg class="ring" viewBox="0 0 100 100"><circle pathLength="100" cx="50" cy="50" r="47"/></svg><time></time>'
-          : "") +
-        "</div>"
-      : '<div class="portrait">' + icon(j) + "</div>") +
-    '<div class="info"><div><b>' +
-    who(j) +
-    '</b><small class="team' +
-    (j % 2) +
-    '">' +
-    label +
-    "</small></div>" +
-    (p
-      ? "<span>" +
-        (!active() && host === j ? "房主 · " : "") +
-        status +
-        (rest != null
-          ? " · " + rest + " 张"
-          : active() && !g.order.includes(j)
-            ? " · 10+ 张"
-            : "") +
-        "</span>"
-      : btn("sit:" + j, "入座", "plus")) +
-    "</div>" +
-    (p && active() && !g.order.includes(j) && !isMe
-      ? '<div class="backs" aria-hidden="true">' +
-        "<i></i>".repeat(Math.min(3, rest ?? 3)) +
-        "</div>"
-      : "") +
-    "</div>"
-  );
-}
 function draw(old) {
   const r = state,
     g = r.game,
     i = r.me,
-    a = active(),
-    awaiting = pending(),
-    l = g?.level ?? r.level;
-  const last = r.history.at(-1),
-    side = Math.max(0, i) % 2;
+    a = active();
   const turnKey = a
     ? [
         key,
@@ -336,175 +261,26 @@ function draw(old) {
         g.tribute.map((t) => t.back).join(),
         g.last?.cards.join(","),
         g.passes.join(","),
-        awaiting,
+        pending(),
       ].join("/")
     : "";
   if (turnId !== turnKey) {
     startTime = Date.now();
     turnId = turnKey;
   }
-  const score =
-    r.mode === "single"
-      ? "单局"
-      : [side, 1 - side]
-          .map(
-            (j, n) =>
-              '<span class="team' +
-              j +
-              '">' +
-              (i < 0 ? team(j) : n ? "对方" : "我方") +
-              " <b>" +
-              ranks[r.score.levels[j]] +
-              "</b></span>",
-          )
-          .join("");
-  let html =
-    "<nav>" +
-    (!a || i < 0 ? tool("leave", "退出房间", "back") : "") +
-    '<button data-action="invite" title="复制邀请链接">房间 ' +
-    key +
-    icon("copy") +
-    '</button><div class="score">' +
-    score +
-    '</div><span class="spacer"></span><span class="level">本局 ' +
-    icon(1) +
-    ranks[l] +
-    '</span><span id="network">' +
-    network() +
-    "</span>" +
-    tool("chat", "聊天", "chat") +
-    tool("records", "战绩与观战", "stats") +
-    tool("settings", "设置", "settings") +
-    "</nav>";
-  html +=
-    '<section class="arena ' +
-    (a && i >= 0 ? "live" : "waiting") +
-    '"><div class="felt"><div class="inlay"><div class="mark">放课后掼蛋</div></div></div>' +
-    r.players.map((_, j) => seat(j)).join("");
-  if (!a) {
-    html +=
-      '<div class="center wait"><h2>' +
-      (g
-        ? r.score.champ != null
-          ? team(r.score.champ) + "过 A 成功"
-          : team(last.order[0]) + "获胜"
-        : "等待开场") +
-      "</h2>";
-    if (g)
-      html +=
-        "<p>" + last.order.map((j) => esc(last.names[j])).join(" → ") + "</p>";
-    else if (r.host === i)
-      html +=
-        '<div class="setup"><select aria-label="模式" id="mode"><option value="match">完整升级</option><option value="single" ' +
-        (r.mode === "single" ? "selected" : "") +
-        ">单局</option></select>" +
-        (r.mode === "single"
-          ? '<select aria-label="级牌" id="level">' +
-            ranks
-              .slice(0, 13)
-              .map(
-                (x, j) =>
-                  '<option value="' +
-                  j +
-                  '" ' +
-                  (j === l ? "selected" : "") +
-                  ">打 " +
-                  x +
-                  "</option>",
-              )
-              .join("") +
-            "</select>"
-          : "") +
-        "</div>";
-    html +=
-      "<p>" +
-      r.players.filter((q) => q?.online && q.ready).length +
-      " / 4 已准备 · " +
-      r.viewers.length +
-      ' 人观战</p><div class="buttons">' +
-      btn("invite", "邀请", "copy") +
-      (i >= 0 && r.host === i && r.players.some((p) => !p || p.bot)
-        ? btn("bots", "机器人", "bot")
-        : "") +
-      (i >= 0
-        ? btn(
-            "ready",
-            r.players[i].ready ? "取消准备" : g ? "准备下一副" : "准备",
-            "check",
-            "primary",
-          )
-        : "") +
-      "</div></div>";
-  } else {
-    if (awaiting)
-      html +=
-        '<div class="center"><b>进贡与还贡</b>' +
-        g.tribute
-          .map(
-            (t) =>
-              "<p>" +
-              who(t.from) +
-              " → " +
-              who(t.to) +
-              " · " +
-              (rank(t.give) === 14
-                ? "红 JOKER"
-                : rank(t.give) === 13
-                  ? "黑 JOKER"
-                  : ranks[rank(t.give)]) +
-              (t.back == null ? " 等待还贡" : " 已还") +
-              "</p>",
-          )
-          .join("") +
-        "</div>";
-    else
-      html +=
-        '<div class="center playzone">' +
-        (g.last
-          ? '<div class="played">' +
-            g.last.cards.map((c, k) => Card(c, l, { index: k })).join("") +
-            '</div><div class="lastlabel">' +
-            who(g.last.seat) +
-            " · " +
-            g.last.shape.label +
-            "</div>"
-          : "<h2>" +
-            (mine() ? "请你领出" : who(g.turn) + " 领出") +
-            "</h2><p>" +
-            esc(g.note) +
-            "</p>") +
-        "</div>";
-    if (i >= 0) {
-      html +=
-        '<div class="actions">' +
-        (awaiting
-          ? g.allowed.length
-            ? btn("return", "还贡", "", "primary ticket", true)
-            : "等待其他人还贡"
-          : mine()
-            ? btn("pass", "不出", "", "quiet", !g.last) +
-              btn("hint", "提示", "hint") +
-              btn("play", "出牌", "", "primary ticket", true)
-            : "<span>等待 " + who(g.turn) + " 出牌</span>") +
-        "</div>";
-    }
-  }
-  html += "</section>";
-  if (a && i >= 0)
-    html +=
-      '<div class="hand" aria-label="我的手牌"></div><div class="handtools">' +
-      btn("smart", pref.smart ? "还原" : "理牌") +
-      tool("clear", "清空选择", "undo") +
-      tool("rows", "切换单双排", "cards") +
-      "</div>";
   const flight =
     !table?.enabled && pref.motion && room.querySelector(".playzone .played");
   const origin = flight && flight.getBoundingClientRect();
-  room.innerHTML = html;
+  const outgoing =
+    flight && old?.game?.last?.cards.join() !== g?.last?.cards.join()
+      ? flight.cloneNode(true)
+      : null;
+  display.draw({ state, code: key, smart: pref.smart, connected });
+  network();
   if (a && i >= 0) layout();
   refreshSelection();
   tick();
-  if (!table?.enabled) effects(old, flight, origin);
+  if (!table?.enabled) effects(old, outgoing, origin);
 }
 let sortedKey = "",
   packs = [];
@@ -621,6 +397,7 @@ function refreshSelection() {
   disable("return", selected.length !== 1 || !g?.allowed.includes(selected[0]));
 }
 function pick(ids, initial) {
+  if (pref.sound) sound("pick");
   selected = initial
     .filter((c) => !ids.includes(c))
     .concat(ids.filter((c) => !initial.includes(c)));
@@ -628,15 +405,8 @@ function pick(ids, initial) {
 }
 
 let orbit;
-const cameraOptions = [
-  ["pitch", "俯角", 22, 64, "°", 38],
-  ["yaw", "左右", -32, 32, "°", 0],
-  ["distance", "距离", 148, 235, "", 184],
-  ["lens", "视野", 38, 64, "°", 45],
-];
 function adjust(name, value) {
-  const [, , lo, hi] = cameraOptions.find((o) => o[0] === name);
-  pref[name] = Math.max(lo, Math.min(hi, Math.round(value * 10) / 10));
+  pref[name] = cameraValue(name, value);
 }
 room.onwheel = (e) => {
   if (!table?.enabled || panel.open) return;
@@ -754,6 +524,7 @@ function updateChat() {
   $("log").scrollTop = $("log").scrollHeight;
 }
 function openPanel(type) {
+  display.closeSettings();
   dialog = type;
   const r = state;
   let title = "",
@@ -816,78 +587,7 @@ function openPanel(type) {
         : "");
   } else if (type === "settings") {
     title = "偏好设置";
-    const select = (id, label, values) =>
-      "<label>" +
-      label +
-      '<select data-pref="' +
-      id +
-      '">' +
-      values
-        .map(
-          ([k, v]) =>
-            '<option value="' +
-            k +
-            '" ' +
-            (String(pref[id]) === String(k) ? "selected" : "") +
-            ">" +
-            v +
-            "</option>",
-        )
-        .join("") +
-      "</select></label>";
-    h =
-      select(
-        "theme",
-        "绒布颜色",
-        suitsOrder.map((s) => [s, palette[s]]),
-      ) +
-      select("rows", "手牌排列", [
-        ["auto", "自动"],
-        [1, "单排"],
-        [2, "双排"],
-      ]) +
-      select("seconds", "思考提醒", [
-        [0, "关闭"],
-        [15, "15 秒"],
-        [30, "30 秒"],
-        [60, "60 秒"],
-      ]) +
-      select("motion", "动画", [
-        [true, "开启"],
-        [false, "关闭"],
-      ]) +
-      select("spatial", "牌桌视图", [
-        [true, "三维牌室"],
-        [false, "兼容牌桌"],
-      ]) +
-      select("quality", "三维画质", [
-        [0, "低"],
-        [1, "中"],
-        [2, "高"],
-      ]) +
-      (cameraOptions
-        .map(
-          ([id, label, min, max, unit]) =>
-            '<label class="lens">' +
-            label +
-            '<input type="range" step="0.1" min="' +
-            min +
-            '" max="' +
-            max +
-            '" data-pref="' +
-            id +
-            '" value="' +
-            pref[id] +
-            '"><span>' +
-            pref[id] +
-            unit +
-            "</span></label>",
-        )
-        .join("") +
-        btn("resetCamera", "重置视角") +
-        "<p>拖动桌布调整方向和俯角，滚轮调整距离。</p>") +
-      "<p>提醒仅在本机显示，超时不会自动出牌。窄屏下优先保证牌面可读。</p>" +
-      btn("credits", "素材说明", "music");
+    h = '<div id="preferences"></div>';
   } else if (type === "credits") {
     title = "素材说明";
     h =
@@ -932,18 +632,33 @@ function openPanel(type) {
     "</header>" +
     h +
     '<output role="status"></output>';
+  if (type === "settings") display.settings($("preferences"), pref);
   if (!panel.open) panel.showModal();
   if (type === "chat") updateChat();
   const input =
     type === "join" && !$("code").value
       ? $("code")
       : panel.querySelector("input");
+  if (type === "settings") {
+    panel.scrollTop = 0;
+    return;
+  }
   input?.focus();
   input?.select();
 }
-panel.onclose = () => (dialog = "");
+panel.onclose = () => {
+  if (!panel.open) {
+    display.closeSettings();
+    dialog = "";
+  }
+};
 panel.onkeydown = (e) => {
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("input"))
+  if (
+    ["chat", "join"].includes(dialog) &&
+    e.key === "Enter" &&
+    !e.isComposing &&
+    e.target.matches("input")
+  )
     $(dialog === "chat" ? "msg" : "code")
       .parentElement.closest("dialog")
       .querySelector(dialog === "chat" ? '[data-action="send"]' : "#enter")
@@ -961,12 +676,8 @@ document.onchange = (e) => {
   const el = e.target,
     f = el.dataset.pref;
   if (f) {
-    pref[f] =
-      f === "motion" || f === "spatial"
-        ? el.value === "true"
-        : f === "rows"
-          ? el.value
-          : Number(el.value);
+    if (el.type !== "range") pref[f] = choice(f, el.value) ?? pref[f];
+    if (f === "sound" && pref.sound) sound("pick");
     if (f === "spatial") {
       orbit = drag = null;
       if (pref.spatial) loadTable();
@@ -1071,6 +782,7 @@ document.onclick = async (e) => {
     refreshSelection();
   } else if (t === "play" || t === "option") {
     if (panel.open) panel.close();
+    if (pref.sound) sound("play");
     send("play", { cards: selected, label: options[j]?.label });
   } else if (t === "send" || t === "emoji") {
     const text = t === "emoji" ? "👍" : $("msg").value.trim();

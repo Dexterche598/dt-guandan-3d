@@ -173,8 +173,24 @@ async function main() {
           if (!act("play").disabled) act("play").click();
           else act("pass").click();
         };
-        const mo = new MutationObserver(tick);
-        mo.observe(document.querySelector("#room"), { childList: true });
+        // React keeps the room and arena mounted. Ignore timer and selection updates.
+        const mo = new MutationObserver((records) => {
+          const action = '[data-action="play"],[data-action="ready"]';
+          if (
+            records.some((record) =>
+              Array.from(record.addedNodes).some(
+                (node) =>
+                  node.nodeType === 1 &&
+                  (node.matches(action) || node.querySelector(action)),
+              ),
+            )
+          )
+            tick();
+        });
+        mo.observe(document.querySelector("#room"), {
+          childList: true,
+          subtree: true,
+        });
         tick();
       });
       await action("ready").waitFor({ timeout: 420000 });

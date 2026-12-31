@@ -19,7 +19,7 @@ const clamp = T.MathUtils.clamp;
 const plane = new T.Plane(new V(0, 1, 0), 0);
 const ray = new T.Raycaster();
 
-export function createTable(room, pref, relayout, lobby) {
+export function createTable(room, pref, relayout, lobby, progress = () => {}) {
   const canvas = document.createElement("canvas");
   canvas.id = "table";
   canvas.setAttribute("aria-hidden", "true");
@@ -92,6 +92,7 @@ export function createTable(room, pref, relayout, lobby) {
   const tour = roomTour(() => update(current), lobby);
   canvas.dataset.furniture = "loading";
   canvas.dataset.salon = "loading";
+  progress("walnut");
   loadFurniture().then(
     (asset) => {
       if (disposed) return release(asset.root, ...asset.racks);
@@ -99,6 +100,7 @@ export function createTable(room, pref, relayout, lobby) {
       furniture = asset;
       viewKey = "";
       canvas.dataset.furniture = "walnut";
+      progress("salon");
       update(current);
       asset
         .loadSalon()
@@ -106,16 +108,19 @@ export function createTable(room, pref, relayout, lobby) {
           if (disposed) return release(salon.chair, salon.lamp, salon.coffee);
           interior.installSalon(asset, salon);
           canvas.dataset.case = "loading";
+          progress("case");
           asset
             .loadCase()
             .then((box) => {
               if (disposed) return release(box);
               interior.installCase(box);
               canvas.dataset.case = "ready";
+              progress("ready");
             })
             .catch((error) => {
               if (disposed) return;
               canvas.dataset.case = "fallback";
+              progress("caseFailed");
               console.warn("Optional card case unavailable", error);
             });
           canvas.dataset.salon = "ready";
@@ -126,6 +131,7 @@ export function createTable(room, pref, relayout, lobby) {
           if (disposed) return;
           await interior.optimizeFallback(true);
           if (disposed) return;
+          progress("salonFailed");
           canvas.dataset.salon = "fallback";
           console.warn("Using procedural seating", error);
         });
@@ -135,6 +141,7 @@ export function createTable(room, pref, relayout, lobby) {
       await interior.optimizeFallback(false);
       if (disposed) return;
       canvas.dataset.furniture = "fallback";
+      progress("tableFailed");
       canvas.dataset.salon = "fallback";
       console.warn("Using procedural table", error);
     },
@@ -144,6 +151,7 @@ export function createTable(room, pref, relayout, lobby) {
     (e) => {
       e.preventDefault();
       enabled = false;
+      progress("lost");
       tour.enable(false);
       document.body.classList.remove("spatial");
       relayout();
@@ -154,6 +162,7 @@ export function createTable(room, pref, relayout, lobby) {
     "webglcontextrestored",
     () => {
       enabled = true;
+      progress("restored");
       restore = true;
       tour.enable(canvas.dataset.salon === "ready");
       background.refresh();

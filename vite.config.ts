@@ -35,6 +35,7 @@ export default defineConfig({
   publicDir,
   resolve: {
     alias: [
+      { find: /^\.\/display\.js$/, replacement: local("./client/display.tsx") },
       { find: /^\.\/lobby\.js$/, replacement: local("./client/lobby.tsx") },
       { find: /^\.\/scene\.js$/, replacement: local("./src/scene.ts") },
     ],

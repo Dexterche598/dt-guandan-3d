@@ -1,5 +1,13 @@
 # 进度
 
+## 2026-12-31 · Phase 5 客户端迁移
+
+从 feature/walnut-table-glb 的 1703985 继续。Vite 入口的设置、三段加载提示、候场、对局 HUD、进还贡和结算已迁到 React。保留原生入口与兼容牌桌。新增断线保选反馈、可选的本机选牌与出牌音效。未改服务端、依赖、规则、模型或正式环境。
+
+- 设置[改前](phase5/before/settings.png)与[改后](phase5/settings.png)，另有[窄屏设置](phase5/portrait-settings.png)、[加载中](phase5/loading.png)、[同桌实战](phase5/mixed.png)、[还贡](phase5/tribute.png)和[结算](phase5/finish.png)。
+- 类型与同步检查、39 项测试、构建、本地 Worker 试构建通过。正常和回退合计 432 次拾取，20 次切换保留 27 张牌及选择。详见[实测](TEST_REPORT.md)和[边界](KNOWN_ISSUES.md)。
+- 下一轮按[交接](HANDOVER.md)进入 Phase 6，先覆盖房主离线、恢复和权限。
+
 ## 2026-12-30 · 纸牌建模与光影
 
 在 feature/walnut-table-glb 上继续，保留已并入 4d00c89、f5c3a66 的入口迁移和验收记录。纸牌改动位于 web/paper.js 和 web/table.js。未改动 Blender 源文件、GLB、依赖、服务端或正式环境。

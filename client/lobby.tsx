@@ -5,7 +5,7 @@ import { useStore } from "zustand";
 import { cloth, paths, suits, suitsOrder } from "../web/kit.js";
 import { createLobby, views, type View } from "./store";
 
-function Icon({ name }: { name: keyof typeof paths | number }) {
+export function Icon({ name }: { name: keyof typeof paths | number }) {
   const filled = typeof name === "number";
   return (
     <svg
