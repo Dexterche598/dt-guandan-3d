@@ -2,6 +2,16 @@
 
 运行游戏无需 Blender。本轮使用 Blender 5.2.6 LTS 的独立后台进程，未修改用户打开的场景或插件设置。
 
+## 胡桃木方桌
+
+[可编辑源](../assets/square.blend)及[游戏模型](../web/art/square.glb)。Blender 5.2.6，米制，绒面 1.292 × 1.292 m，高 0.76 m，外宽 1.624 m。四角圆心距各轴 0.535 m。沿等距轮廓扫出木裙板、软包和黄铜嵌条，双排共 1344 针。沿用原柱座、牌架与所有定位节点，TableCenter.radius 表示可用内切圆半径。木纹、皮革与绒布均由 scripts/walnut.py 的固定种子噪声生成，贴图内嵌，方桌绒布边缘按圆角矩形距离压暗。
+
+手工编辑后只运行重导出命令。重建初始模型时才将脚本换成 scripts/walnut.py，会覆盖方桌源文件。两种操作都须带 `-- --square`，省略参数会写入圆桌路径。
+
+```powershell
+& $env:BLENDER_EXE -b --factory-startup --python-exit-code 1 -P scripts/export-walnut.py -- --square
+```
+
 ## 双副牌盒
 
 源文件 assets/case.blend，导出 web/art/case.glb。[边桌近景](phase4/side.png)展示成品。原创 Pine lacquer、Satin gilt、Ebony 三种 Principled 材质和贝塞尔黑桃。模型按米保存，CaseFoot 是底面中心。含扣件宽深高约 148 × 108.17 × 31.79 mm，3,388 三角面，212,624 字节。运行时按 0.7 米每场景单位装配，桌面接触阴影由 Three.js 提供。

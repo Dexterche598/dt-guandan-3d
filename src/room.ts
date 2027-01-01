@@ -11,6 +11,7 @@ import {
   type Score,
 } from "./game.ts";
 import { random } from "./cards.ts";
+import { hints } from "../web/hints.js";
 import { chooseMove, chooseReturn } from "../web/strategy.js";
 export const code = () => String(100000 + random(900000));
 export type Player = {
@@ -30,6 +31,7 @@ export type Room = {
   g?: Game;
   history: { order: number[]; level: number; step: number; names: string[] }[];
   chat: string[];
+  chatSeq?: number;
 };
 export const create = (): Room => ({
   v: 0,
@@ -81,6 +83,7 @@ export function project(r: Room, id: string, online: Set<string>) {
     score: r.score,
     history: r.history,
     chat: r.chat,
+    chatSeq: r.chatSeq ?? 0,
     players: r.seats.map(
       (p) =>
         p && {
@@ -93,6 +96,7 @@ export function project(r: Room, id: string, online: Set<string>) {
     viewers: r.viewers.filter((p) => online.has(p.id)).map((p) => p.name),
     game: g && {
       turn: g.turn,
+      autoPass: forcedPass(g),
       level: g.level,
       hand: g.hands[i] ?? [],
       remaining: g.hands.map((h) => (h.length <= 10 ? h.length : null)),
@@ -114,11 +118,17 @@ export function act(r: Room, id: string, m: any, online: Set<string>) {
   if (m.t === "chat") {
     const msg = clean(m.text, 80);
     check(msg, "消息不能为空");
+    r.chatSeq = (r.chatSeq ?? 0) + 1;
     r.chat = [...r.chat, p.name + " · " + msg].slice(-20);
     return;
   }
   check(m.v === r.v, "牌局已更新，请重试");
-  if (m.t === "leave" || m.t === "sit") {
+  if (m.t === "rename") {
+    check(i >= 0, "观战中");
+    const name = clean(m.name, 14);
+    check(name, "请输入昵称");
+    p.name = name;
+  } else if (m.t === "leave" || m.t === "sit") {
     check(i < 0 || !active(r), "牌局中请保留座位");
     if (m.t === "sit") {
       check(
@@ -203,6 +213,7 @@ export function act(r: Room, id: string, m: any, online: Set<string>) {
             return { options: opts, v: r.v, cards: m.cards };
         }
         play(g, i, m.t === "pass" ? [] : m.cards, m.label);
+        checked.delete(g);
         if (g.turn === -1) {
           const caller = r.history.at(-1)?.order[0] ?? 0;
           const step =
@@ -241,6 +252,31 @@ export function processMessage(
   return { draft };
 }
 
+// A broadcast projects the same immutable snapshot for every connected peer.
+const checked = new WeakMap<Game, boolean>();
+function forcedPass(g: Game) {
+  if (!g.last || g.turn < 0 || g.tribute.some((t) => t.back === undefined))
+    return false;
+  let result = checked.get(g);
+  if (result === undefined) {
+    result = !hints({ hand: g.hands[g.turn], level: g.level, last: g.last })
+      .length;
+    checked.set(g, result);
+  }
+  return result;
+}
+
+export function turnKey(r: Room) {
+  const g = r.g!;
+  return JSON.stringify([
+    g.turn,
+    g.last?.cards,
+    g.passes,
+    g.tribute.map((t) => t.back),
+    g.hands.map((h) => h.length),
+  ]);
+}
+
 export const botDelay = 950;
 export function botSeat(r: Room, online: Set<string>) {
   const g = r.g;
@@ -248,7 +284,7 @@ export function botSeat(r: Room, online: Set<string>) {
     return -1;
   const pending = g.tribute.filter((t) => t.back === undefined);
   if (pending.length) return pending.find((t) => r.seats[t.to]?.bot)?.to ?? -1;
-  return r.seats[g.turn]?.bot ? g.turn : -1;
+  return r.seats[g.turn]?.bot || forcedPass(g) ? g.turn : -1;
 }
 
 // Re-evaluate the latest persisted state after the delay. Robots submit
@@ -257,6 +293,8 @@ export function botStep(r: Room, online: Set<string>) {
   const i = botSeat(r, online);
   if (i < 0) return;
   const id = r.seats[i]!.id;
+  if (forcedPass(r.g!))
+    return processMessage(r, id, { t: "pass", v: r.v }, online).draft;
   const { hand, allowed, level, last, remaining } = project(
     r,
     id,

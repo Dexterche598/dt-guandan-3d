@@ -100,6 +100,32 @@ export function giveBack(g: Game, i: number, c: number) {
   t.back = c;
   g.hands[i][g.hands[i].indexOf(c)] = t.give;
   g.hands[t.from][g.hands[t.from].indexOf(t.give)] = c;
+  for (const seat of [i, t.from])
+    g.hands[seat].sort(
+      (a, b) => power(rank(b), g.level) - power(rank(a), g.level),
+    );
+}
+
+// Use the chosen sequence, including low ace and the slots filled by wild cards.
+function displayOrder(cards: number[], level: number, shape: Shape) {
+  const copies =
+    shape.kind === "三连对"
+      ? 2
+      : shape.kind === "钢板"
+        ? 3
+        : ["顺子", "同花顺"].includes(shape.kind)
+          ? 1
+          : 0;
+  if (!copies) return cards;
+  const pool = cards.slice();
+  return cards.map((_, index) => {
+    const value = (shape.value + Math.floor(index / copies) + 12) % 13;
+    const at = pool.findIndex((c) => rank(c) === value && !wild(c, level));
+    return pool.splice(
+      at < 0 ? pool.findIndex((c) => wild(c, level)) : at,
+      1,
+    )[0];
+  });
 }
 function next(g: Game, seat: number) {
   do {
@@ -143,7 +169,7 @@ export function play(g: Game, i: number, cards: number[], label?: string) {
     opts.length === 1 ? opts[0] : opts.find((o) => o.label === label);
   check(shape, "牌型无效或压不过上家");
   g.hands[i] = g.hands[i].filter((c) => !cards.includes(c));
-  g.last = { seat: i, cards, shape };
+  g.last = { seat: i, cards: displayOrder(cards, g.level, shape), shape };
   g.passes = [];
   g.note = "";
   if (!g.hands[i].length) {

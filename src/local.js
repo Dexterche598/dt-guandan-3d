@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { WebSocketServer } from "ws";
 import {
   botDelay,
+  turnKey,
   botSeat,
   botStep,
   code,
@@ -30,13 +31,16 @@ export function server(file = "dt.sqlite", { client = false } = {}) {
   function broadcast(k, r) {
     const ids = online(k);
     for (const s of clients(k)) s.send(JSON.stringify(project(r, s.id, ids)));
-    if (botSeat(r, ids) < 0) {
-      clearTimeout(turns.get(k));
+    const key = botSeat(r, ids) < 0 ? null : turnKey(r);
+    if (turns.get(k)?.key === key) return;
+    clearTimeout(turns.get(k)?.timer);
+    if (key === null) {
       turns.delete(k);
-    } else if (!turns.has(k)) {
-      turns.set(
-        k,
-        setTimeout(() => {
+    } else {
+      turns.set(k, {
+        key,
+        timer: setTimeout(() => {
+          if (turns.get(k)?.key !== key) return;
           turns.delete(k);
           const row = read.get(k);
           if (!row) return;
@@ -46,7 +50,7 @@ export function server(file = "dt.sqlite", { client = false } = {}) {
             broadcast(k, draft);
           }
         }, botDelay),
-      );
+      });
     }
   }
   const http = createServer((req, res) => {
@@ -161,7 +165,7 @@ export function server(file = "dt.sqlite", { client = false } = {}) {
   cleanup.unref();
   http.on("close", () => {
     clearInterval(cleanup);
-    for (const timer of turns.values()) clearTimeout(timer);
+    for (const { timer } of turns.values()) clearTimeout(timer);
     db.close();
   });
   return http;

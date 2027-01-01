@@ -6,7 +6,7 @@ const toggle = [
   [true, "开启"],
   [false, "关闭"],
 ];
-/** @type {Record<"theme"|"rows"|"motion"|"sound"|"spatial"|"seconds"|"quality",[string,[string|number|boolean,string][]]>} */
+/** @type {Record<"shape"|"theme"|"rows"|"motion"|"sound"|"spatial"|"seconds"|"quality",[string,[string|number|boolean,string][]]>} */
 export const choices = {
   theme: ["绒布颜色", suitsOrder.map((s) => [s, cloth[s]])],
   rows: [
@@ -33,6 +33,13 @@ export const choices = {
     [
       [true, "三维牌室"],
       [false, "兼容牌桌"],
+    ],
+  ],
+  shape: [
+    "牌桌形状",
+    [
+      ["round", "圆桌"],
+      ["square", "方桌"],
     ],
   ],
   quality: [
@@ -66,6 +73,7 @@ export function preferences(raw, reduced = false) {
     saved = null;
   }
   const pref = {
+    shape: "round",
     theme: 0,
     rows: "auto",
     seconds: 30,

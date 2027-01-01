@@ -1,6 +1,14 @@
 # 三维开发交接
 
+## 2027-01-01 · 牌序、房间互动与自动过牌
+
+本机分支 codex/room-turns 从 c36d918 带入未提交的方桌修改。下文旧分支指引仅供历史参考。进还贡逻辑在 src/game.ts。自动回合复用 botSeat 与 botStep，依赖 web/hints.js 枚举及规则校验。Node 和 DO 按回合标识计时，聊天与改名不重置。新消息由 chatSeq 区分，重连快照不回放。房间内从设置修改自己的昵称。下次优先做本地 Durable Objects 休眠唤醒和真机多人弹幕压测。
+
 先读根目录 AGENTS.md，执行 git status -sb、git diff --cached --stat、git log -3 --oneline、git ls-remote --heads origin。沿 feature/walnut-table-glb 继续。Phase 2 为 8acaa62、e221b14。Phase 3 与场景管理已提交 014a8c7，Phase 4 迁移为 4d00c89。曾发现并行编辑 web/paper.js 和 web/table.js 的牌边、灯光，请按实时 Git 状态保留。本轮开始时远端开发分支为 1703985。以实时 Git 记录为准，不要重置本地提交。
+
+### 方桌补充
+
+在 c36d918 后新增 assets/square.blend 和 web/art/square.glb。沿用场景卸载机制和 dtPrefs.shape。双入口改动需同时检查 web/preferences.js 与 client/display.tsx。按下方步骤启动本机内存房间后，设置 `$env:DT_SQUARE="1"` 运行 `node test/spatial.cjs`，完成后清除该变量。test/switch.cjs 已包含实战换桌。下次先测真机首载和弱网连续换桌，再接续 Phase 6。
 
 ### 下一轮直接执行
 

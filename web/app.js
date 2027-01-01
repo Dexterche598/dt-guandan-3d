@@ -87,6 +87,7 @@ window.addEventListener("pageshow", (e) => {
 });
 function theme() {
   body.dataset.theme = pref.theme;
+  body.dataset.shape = pref.shape;
   if (room.hidden) table?.update(null);
   body.classList.toggle("still", !pref.motion);
   lobby.theme(pref.theme);
@@ -164,6 +165,18 @@ function enter(code, watch = false) {
       }
       const old = state;
       state = data;
+      const myName = state.players[state.me]?.name;
+      if (myName && myName !== nick.value)
+        nick.value = localStorage.dtName = myName;
+      if (
+        !snapshot &&
+        active() &&
+        old?.game?.turn >= 0 &&
+        state.chatSeq > (old.chatSeq ?? 0)
+      )
+        floatChat(state.chat.at(-1));
+      if (!active())
+        document.querySelectorAll(".floatingChat").forEach((el) => el.remove());
       retry = 0;
       home.hidden = true;
       room.hidden = false;
@@ -211,6 +224,7 @@ function enter(code, watch = false) {
         panel.close();
         room.hidden = true;
         home.hidden = false;
+        document.querySelectorAll(".floatingChat").forEach((el) => el.remove());
         state = null;
         display.clear();
         progress("leave");
@@ -508,7 +522,7 @@ function tick() {
   const secs = pref.seconds;
   const left = Math.max(0, secs - (Date.now() - startTime) / 1000);
   for (const t of room.querySelectorAll("time")) {
-    t.hidden = !secs;
+    t.hidden = !secs || state.game?.autoPass === true;
     t.textContent = Math.ceil(left) + "s";
     t.previousElementSibling.style.setProperty(
       "--pct",
@@ -517,6 +531,28 @@ function tick() {
   }
 }
 setInterval(tick, 250);
+let chatLane = 0;
+function floatChat(text) {
+  const line = document.createElement("div");
+  line.className = "floatingChat";
+  line.textContent = text;
+  line.setAttribute("aria-hidden", "true");
+  const lane = chatLane++ % 3;
+  document.querySelector(".floatingChat.lane" + lane)?.remove();
+  line.classList.add("lane" + lane);
+  line.style.top = "calc(12% + " + lane * 1.85 + "em)";
+  document.body.append(line);
+  const motion =
+    pref.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames = motion
+    ? [{ transform: "translateX(100vw)" }, { transform: "translateX(-100%)" }]
+    : [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }];
+  if (!motion) line.style.left = "5vw";
+  const animation = line.animate(frames, {
+    duration: motion ? 7000 + line.offsetWidth * 3 : 4000,
+  });
+  animation.onfinish = () => line.remove();
+}
 function updateChat() {
   if (dialog !== "chat") return;
   $("log").innerHTML =
@@ -587,7 +623,14 @@ function openPanel(type) {
         : "");
   } else if (type === "settings") {
     title = "偏好设置";
-    h = '<div id="preferences"></div>';
+    h =
+      (r?.me >= 0
+        ? '<div class="roomName"><label>房间昵称<input id="roomName" maxlength="14" value="' +
+          esc(r.players[r.me].name) +
+          '"></label>' +
+          btn("rename", "保存昵称") +
+          "</div>"
+        : "") + '<div id="preferences"></div>';
   } else if (type === "credits") {
     title = "素材说明";
     h =
@@ -653,6 +696,11 @@ panel.onclose = () => {
   }
 };
 panel.onkeydown = (e) => {
+  if (e.target.id === "roomName" && e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    panel.querySelector('[data-action="rename"]').click();
+    return;
+  }
   if (
     ["chat", "join"].includes(dialog) &&
     e.key === "Enter" &&
@@ -678,10 +726,10 @@ document.onchange = (e) => {
   if (f) {
     if (el.type !== "range") pref[f] = choice(f, el.value) ?? pref[f];
     if (f === "sound" && pref.sound) sound("pick");
-    if (f === "spatial") {
+    if (f === "spatial" || f === "shape") {
       orbit = drag = null;
+      scenes.unload();
       if (pref.spatial) loadTable();
-      else scenes.unload();
     }
     theme();
     if (state) {
@@ -701,7 +749,15 @@ document.onclick = async (e) => {
   }
   const [t, x] = (el.dataset.action || "").split(":"),
     j = Number(x);
-  if (t === "resetCamera") {
+  if (t === "rename") {
+    const name = $("roomName").value.trim();
+    if (!name) {
+      panel.querySelector("output").textContent = "请输入昵称";
+      return;
+    }
+    send("rename", { name });
+    panel.close();
+  } else if (t === "resetCamera") {
     for (const [id, , , , , v] of cameraOptions) pref[id] = v;
     theme();
     table?.update(state);

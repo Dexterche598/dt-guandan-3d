@@ -15,21 +15,23 @@ export function seatInfo(state, j) {
         : j === g.turn);
   let status = !p
     ? ""
-    : !p.online
-      ? "离线"
-      : !active()
-        ? p.ready
-          ? "已准备"
-          : "未准备"
-        : g.order.includes(j)
-          ? ["头游", "二游", "三游"][g.order.indexOf(j)]
-          : turn
-            ? pending()
-              ? "还贡中"
-              : "出牌中"
-            : g.passes.includes(j)
-              ? "不出"
-              : "等待";
+    : turn && g.autoPass
+      ? "要不起"
+      : !p.online
+        ? "离线"
+        : !active()
+          ? p.ready
+            ? "已准备"
+            : "未准备"
+          : g.order.includes(j)
+            ? ["头游", "二游", "三游"][g.order.indexOf(j)]
+            : turn
+              ? pending()
+                ? "还贡中"
+                : "出牌中"
+              : g.passes.includes(j)
+                ? "不出"
+                : "等待";
   const rest =
     p && active() && !g.order.includes(j)
       ? isMe

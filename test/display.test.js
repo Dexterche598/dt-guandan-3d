@@ -6,6 +6,9 @@ import { feedback } from "../web/feedback.js";
 
 test("preferences recover from corruption and only restore supported typed values", () => {
   const defaults = preferences("{", true);
+  assert.equal(defaults.shape, "round");
+  assert.equal(preferences('{"shape":"square"}').shape, "square");
+  assert.equal(preferences('{"shape":"invalid"}').shape, "round");
   assert.equal(defaults.motion, false);
   assert.equal(defaults.sound, false);
   const pref = preferences(

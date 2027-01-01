@@ -119,6 +119,18 @@ const assert = require("node:assert/strict");
     await p.evaluate(() => {
       delete window.previous;
     });
+    for (const shape of ["square", "round", "square"]) {
+      await p.click("#room [data-action=settings]");
+      await p.selectOption("[data-pref=shape]", shape);
+      await ready();
+      const model = shape === "square" ? "square" : "walnut";
+      assert.equal(await p.getAttribute("#table", "data-furniture"), model);
+      if (process.env.DT_SHOTS && shape === "square")
+        await p.screenshot({ path: process.env.DT_SHOTS + "/settings.png" });
+      await close();
+      assert.deepEqual(await ids(), before);
+      assert.equal(await p.locator(".hand .up").getAttribute("data-card"), before[5]);
+    }
     const cdp = await p.context().newCDPSession(p);
     const cycles = Number(process.env.DT_CYCLES || 2);
     const samples = [];

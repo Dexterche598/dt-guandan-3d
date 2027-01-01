@@ -4,6 +4,7 @@ const { chromium } = require("playwright");
   try {
     const p = await b.newPage({ viewport: { width: 1440, height: 810 } });
     const errors = [];
+    const square = !!process.env.DT_SQUARE;
     const fallback = !!process.env.DT_FALLBACK;
     if (fallback)
       await p.route("**/*.glb", (route) =>
@@ -12,7 +13,7 @@ const { chromium } = require("playwright");
     const ready = () =>
       p.waitForSelector(
         'body.spatial #table[data-furniture="' +
-          (fallback ? "fallback" : "walnut") +
+          (fallback ? "fallback" : square ? "square" : "walnut") +
           '"][data-salon="' +
           (fallback ? "fallback" : "ready") +
           '"]',
@@ -75,12 +76,20 @@ const { chromium } = require("playwright");
       }),
     );
     await p.goto(process.env.DT_URL || "http://127.0.0.1:8788");
+    if (square) {
+      await p.waitForSelector('#table[data-furniture="' + (fallback ? "fallback" : "walnut") + '"]');
+      await p.click("#create");
+      await p.click("#room [data-action=settings]");
+      await p.selectOption('[data-pref="shape"]', "square");
+      await ready();
+      await p.click("[data-action=close]");
+    }
     await ready();
-    if (process.env.DT_SHOTS) {
+    if (!square && process.env.DT_SHOTS) {
       await p.waitForTimeout(900);
       await p.screenshot({ path: process.env.DT_SHOTS + "/lobby.png" });
     }
-    await p.click("#create");
+    if (!square) await p.click("#create");
     await ready();
     const snap = async (n) => {
       await p.waitForTimeout(1100);

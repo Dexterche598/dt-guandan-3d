@@ -1,4 +1,5 @@
 """Run in a disposable Blender background process. Metric, Z up, player at -Y."""
+import sys
 import bpy
 import numpy as np
 from math import sin, cos, pi, hypot, tau, radians
@@ -9,7 +10,24 @@ import runpy
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-BLEND = ROOT / "assets" / "walnut.blend"
+square = "--square" in sys.argv
+BLEND = ROOT / "assets" / ("square.blend" if square else "walnut.blend")
+
+
+def outline(r, a):
+    # Sweep parallel profiles around four fixed corner centres. The deck
+    # contracts toward its centre, keeping the underside free of crossings.
+    if not square:
+        return r*cos(a), r*sin(a)
+    straight = .535 * min(1, r/.64)
+    quadrant, t = divmod(a*4/tau, 1)
+    if t < .75:
+        x, y = r, straight*(2*t/.75-1)
+    else:
+        theta = (t-.75)*tau
+        x = straight+(r-straight)*cos(theta)
+        y = straight+(r-straight)*sin(theta)
+    return [(x,y), (-y,x), (-x,-y), (y,-x)][int(quadrant)%4]
 assert bpy.app.background, "Use a separate --background --factory-startup process"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -94,6 +112,12 @@ def surfaces(kind):
     else:
         lint = noise(590, 1480)
         tone = .89 + .064*dust + .046*lint + .012*noise(16, 8) + .018*noise(75, 47)
+        if square:
+            # Rounded-box distance for the contact shadow under the binding.
+            qx, qy = abs(x-.5)*1.292-.535, abs(y-.5)*1.292-.535
+            d = np.hypot(qx.clip(0), qy.clip(0)) + np.maximum(qx,qy).clip(max=0)
+            edge = np.maximum(.111-d, 0)
+            tone *= 1-.36*np.exp(-edge/.012)-.13*np.exp(-edge/.09)
         relief = .16*dust + .1*lint
         base, rough = [248, 251, 248], 238 + lint*5
     bc = image(kind + "_Color", tone[..., None]*base)
@@ -167,6 +191,7 @@ def turn(name, section, mat, repeats=8, sides=192, ripple=0, collection=body):
     # Clockwise closed cross sections in (radius, height). One seam under the rail.
     verts, faces, uv, uv2 = [], [], [], []
     size = len(section)
+    shaped = square and max(r for r, z in section) > .6
     circumference = tau*max(p[0] for p in section)
     length = [0]
     for (r, z), (s, h) in zip(section, section[1:] + section[:1]):
@@ -175,7 +200,8 @@ def turn(name, section, mat, repeats=8, sides=192, ripple=0, collection=body):
         a = i*tau/sides
         for r, z in section:
             rr = r + ripple*cos(32*a)
-            verts.append((rr*cos(a), rr*sin(a), z))
+            xy = outline(rr, a) if shaped else (rr*cos(a), rr*sin(a))
+            verts.append((*xy, z))
         for j in range(size):
             def index(u, v):
                 return (u % sides)*size + (v % size)
@@ -195,7 +221,7 @@ def bead(name, radius, z, tube, mat):
 def disc():
     # Planar UVs from centre to edge, separate side and underside charts.
     n, r = 192, .646
-    verts = [(r*cos(i*tau/n), r*sin(i*tau/n), z)
+    verts = [(*outline(r, i*tau/n), z)
              for z in (.76, .746) for i in range(n)]
     faces = [list(range(n)), list(reversed(range(n, n*2)))]
     uv, uv2 = [], []
@@ -250,6 +276,8 @@ def stitching():
     verts, faces, uv = [], [], []
     # Two continuous saddle seams. Each stitch arches into the pressed groove.
     for row, (radius, height, count) in enumerate([(.737,.7983,530),(.783,.7991,565)]):
+        if square:
+            count = 672
         for i in range(count):
             start = len(verts)
             for t in (-.38, -.21, .21, .38):
@@ -258,7 +286,7 @@ def stitching():
                     b = tau*side/5
                     r = radius+.00088*cos(b)+.0009*t
                     z = height+.00083*sin(b)+.0007-.013*t*t
-                    verts.append((r*cos(a),r*sin(a),z))
+                    verts.append((*outline(r,a),z))
             for j in range(3):
                 for k in range(5):
                     corners = [(j,k),(j+1,k),(j+1,k+1),(j,k+1)]
@@ -274,7 +302,11 @@ def marquetry():
         r = .678
         height = .013 if i%2 == 0 else .006
         for dx, dy in [(height,0),(0,height*.58),(-height,0),(0,-height*.58)]:
-            verts.append(((r+dx)*cos(a)-dy*sin(a),(r+dx)*sin(a)+dy*cos(a),.76128))
+            if square:
+                x, y = outline(r+dx, a+dy*tau/5.72)
+            else:
+                x, y = (r+dx)*cos(a)-dy*sin(a), (r+dx)*sin(a)+dy*cos(a)
+            verts.append((x,y,.76128))
             uv.append((.5+dx*24,(i+.5+dy*46)/32))
         faces.append(list(range(i*4,i*4+4)))
     make("Inlaid lozenges",verts,faces,ivory,uv,uv,detail)

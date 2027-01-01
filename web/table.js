@@ -8,7 +8,7 @@ import {
 } from "./paper.js";
 import { optics } from "./optics.js";
 import { club } from "./club.js";
-import { loadFurniture } from "./furniture.js";
+import { loadFurniture, walnut } from "./furniture.js";
 import { roomTour } from "./tour.js";
 import { release } from "./release.js";
 
@@ -58,7 +58,7 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
   const backPrint = reverse();
   const back = paperMaterial(backPrint, backPrint);
   const flat = sheet(0.014),
-    curves = [sheet(0.86), sheet(0.94), sheet(1.03)];
+    curves = [sheet(0.86), sheet(0.94), sheet(1.03), sheet(0.32)];
   const shadeFan = contactShadows(fan, curves[0], 27);
   // Include the outgoing trick and the anonymous rack backs.
   const shadeTable = contactShadows(world, flat, 108 + 12);
@@ -93,13 +93,14 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
   canvas.dataset.furniture = "loading";
   canvas.dataset.salon = "loading";
   progress("walnut");
-  loadFurniture().then(
+  const square = pref.shape === "square";
+  loadFurniture(square ? { ...walnut, url: "/art/square.glb" } : walnut).then(
     (asset) => {
       if (disposed) return release(asset.root, ...asset.racks);
-      interior.install(asset);
+      interior.install(asset, square);
       furniture = asset;
       viewKey = "";
-      canvas.dataset.furniture = "walnut";
+      canvas.dataset.furniture = square ? "square" : "walnut";
       progress("salon");
       update(current);
       asset
@@ -613,11 +614,12 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
       rows.forEach((row, k) => {
         const cards = [...row.children],
           n = cards.length,
+          lone = g.hand.length === 1,
           both = rows.length > 1,
           portrait = w <= h;
         const available = w * (portrait ? 0.955 : w / h < 1.4 ? 0.7 : 0.655);
         const size = Math.min(
-          (both ? 0.223 : 0.262) * h,
+          (lone ? 0.205 : both ? 0.223 : 0.262) * h,
           available / (1 + 0.316 * (n - 1)),
           w * 0.235,
         );
@@ -627,9 +629,11 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
         );
         const slim = gap < 0.34 * size && size > 92;
         const span = gap * (n - 1);
-        const top = portrait
-          ? h * 0.994 - size * (both ? 2.12 - k * 0.96 : 1.36)
-          : h * (both ? 0.624 + k * 0.2 : 0.676);
+        const top = lone
+          ? h * 0.956 - size * 1.28
+          : portrait
+            ? h * 0.994 - size * (both ? 2.12 - k * 0.96 : 1.36)
+            : h * (both ? 0.624 + k * 0.2 : 0.676);
         row.style.setProperty("--gap", gap + "px");
         if (!k)
           room.style.setProperty(
@@ -656,8 +660,8 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
           const pos = new V((x - w / 2) * factor, (h / 2 - y) * factor, z);
           const q = new T.Quaternion().setFromEuler(
             new T.Euler(
-              -0.27 + 0.016 * Math.cos(c * 3) + lift * 0.52,
-              0.213 - 0.075 * ratio + 0.012 * Math.sin(c * 13),
+              (lone ? -0.14 : -0.27) + 0.016 * Math.cos(c * 3) + lift * 0.52,
+              (lone ? 0.075 : 0.213) - 0.075 * ratio + 0.012 * Math.sin(c * 13),
               -a + 0.019 * Math.cos(c * 71),
               "ZXY",
             ),
@@ -665,7 +669,7 @@ export function createTable(room, pref, relayout, lobby, progress = () => {}) {
           const id = "hand" + c,
             mesh = paper(
               id,
-              curves[c % 3],
+              curves[lone ? 3 : c % 3],
               c,
               g.level,
               el.style.getPropertyValue("--band"),

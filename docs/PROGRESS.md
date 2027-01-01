@@ -1,5 +1,17 @@
 # 进度
 
+## 2027-01-01 · 牌序、房间互动与自动过牌
+
+修正还贡后双方手牌顺序，三连对、钢板和顺子按选定牌型排列，保留配牌实体 ID。单张手牌改用轻弯网格，留出底边。房间设置可保存昵称，局内新消息以弹幕显示。服务端判定无合法跟牌时显示要不起，等待 950 ms 后过牌。保留方桌工作区，未部署。
+
+[单张修改前](turns/before/single.png) · [修改后](turns/single.png) · [横屏修改前](turns/before/phone.png) · [修改后](turns/phone.png) · [联机弹幕](turns/live.png) · [兼容视图](turns/flat.png)
+
+## 2026-12-31 · 可切换方桌
+
+从 c36d918 继续。设置 → 牌桌形状可切换[原圆桌](square/before/four.png)与[新方桌](square/four.png)，按浏览器保存，默认圆桌。[设置](square/settings.png)、[机器人牌局](square/live.png)、[兼容视图](square/flat.png)。三维方桌独立使用 square.glb，保留原模型、手牌机位和规则。未部署。
+
+详见[资源流程](ASSET_PIPELINE.md)与[本机测试](TEST_REPORT.md)。后续继续 Phase 6。
+
 ## 2026-12-31 · Phase 5 客户端迁移
 
 从 feature/walnut-table-glb 的 1703985 继续。Vite 入口的设置、三段加载提示、候场、对局 HUD、进还贡和结算已迁到 React。保留原生入口与兼容牌桌。新增断线保选反馈、可选的本机选牌与出牌音效。未改服务端、依赖、规则、模型或正式环境。

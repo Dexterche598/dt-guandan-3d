@@ -41,6 +41,7 @@ function Settings({ pref }: { pref: Pref }) {
       <section>
         <h3>牌室与视角</h3>
         {field("spatial")}
+        {field("shape")}
         {field("quality")}
         {cameraOptions.map(([id, label, min, max, unit]) => (
           <label key={id} className="lens">
@@ -275,6 +276,8 @@ function Round({ r, g }: { r: Room; g: Game }) {
             ) : (
               <span>等待其他人还贡</span>
             )
+          ) : g.autoPass ? (
+            <span>{mine ? "我" : who(g.turn)} · 要不起</span>
           ) : mine ? (
             <>
               <button data-action="pass" className="quiet">

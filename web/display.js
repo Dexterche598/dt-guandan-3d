@@ -244,11 +244,13 @@ export function mountDisplay(room, loading) {
             ? g.allowed.length
               ? btn("return", "还贡", "", "primary ticket", true)
               : "等待其他人还贡"
-            : mine()
-              ? btn("pass", "不出", "", "quiet", !g.last) +
-                btn("hint", "提示", "hint") +
-                btn("play", "出牌", "", "primary ticket", true)
-              : "<span>等待 " + who(g.turn) + " 出牌</span>") +
+            : g.autoPass
+              ? "<span>" + (mine() ? "我" : who(g.turn)) + " · 要不起</span>"
+              : mine()
+                ? btn("pass", "不出", "", "quiet", !g.last) +
+                  btn("hint", "提示", "hint") +
+                  btn("play", "出牌", "", "primary ticket", true)
+                : "<span>等待 " + who(g.turn) + " 出牌</span>") +
           "</div>";
       }
     }

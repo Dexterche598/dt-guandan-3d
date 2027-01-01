@@ -511,7 +511,9 @@ export function club(scene, redraw, small) {
         console.warn("Keeping original room meshes", error);
       }
     },
-    install(asset) {
+    install(asset, square) {
+      // The square baize carries its own rounded-corner contact shading.
+      shadeCloth.visible = !square;
       fallback.visible = false;
       scene.add(asset.root, ...asset.racks);
       this.felt = asset.felt;

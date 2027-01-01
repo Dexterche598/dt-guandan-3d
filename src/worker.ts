@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   botDelay,
+  turnKey,
   botSeat,
   botStep,
   code,
@@ -51,10 +52,19 @@ export class Table extends DurableObject<Env> {
   // Durable alarms survive hibernation. Chat and spectators must not
   // postpone an already scheduled turn.
   async schedule(r: Room) {
-    if (botSeat(r, this.online) < 0) return;
+    if (botSeat(r, this.online) < 0) {
+      this.ctx.storage.kv.delete("turnKey");
+      return;
+    }
+    const key = turnKey(r);
     const due = Date.now() + botDelay;
     const alarm = await this.ctx.storage.getAlarm();
-    if (alarm === null || alarm > due) {
+    if (
+      alarm === null ||
+      alarm > due ||
+      this.ctx.storage.kv.get("turnKey") !== key
+    ) {
+      this.ctx.storage.kv.put("turnKey", key);
       this.ctx.storage.kv.put("botWake", true);
       await this.ctx.storage.setAlarm(due);
     }
@@ -116,6 +126,7 @@ export class Table extends DurableObject<Env> {
       this.broadcast(draft);
     }
     const again = !!draft && botSeat(draft, this.online) >= 0;
+    this.ctx.storage.kv.put("turnKey", again ? turnKey(draft!) : "");
     this.ctx.storage.kv.put("botWake", again);
     await this.ctx.storage.setAlarm(Date.now() + (again ? botDelay : expiry));
   }

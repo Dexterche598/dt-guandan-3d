@@ -18,6 +18,7 @@ for (const file of [
   "back.svg",
   "crest.svg",
   "walnut.glb",
+  "square.glb",
   "salon.glb",
   "case.glb",
   "credits.html",

@@ -578,6 +578,9 @@ dialog a {
   background: #0e1918;
   pointer-events: none;
 }
+body[data-shape="square"] #room {
+  --radius: 4vmin;
+}
 /* Walnut surround, leather cushion, inset baize */
 #room {
   --bar: clamp(52px, 7.6dvh, 80px);
@@ -2592,4 +2595,19 @@ dialog:has(.settingsGrid) header {
 #preferences > button {
   width: 100%;
   margin: 0.5em 0;
+}
+
+body:not(.spatial) .hand .row:only-child .card:only-child {
+  --corner: calc(var(--cw) * 0.285);
+}
+.roomName {display:flex;align-items:end;gap:12px;margin:0 0 16px}
+.roomName label {flex:1;min-width:0}
+.roomName button {white-space:nowrap}
+.floatingChat {
+  position:fixed;left:0;z-index:15;pointer-events:none;user-select:none;
+  white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;
+  font:600 clamp(14px,1.65vw,22px)/1.65 system-ui;
+  color:#fff4cf;text-shadow:0 1px 3px #170d06;
+  background:linear-gradient(90deg,transparent,#1b100bd9 10%,#1b100bbd 90%,transparent);
+  padding:0 1.3em;
 }

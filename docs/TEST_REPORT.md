@@ -1,3 +1,17 @@
+# 本机验收 · 方桌 · 2026-12-31
+
+## 2027-01-01 · 牌序、房间互动与自动过牌
+
+pnpm run check、pnpm run build、pnpm test（43/43）、pnpm exec wrangler deploy --dry-run 通过。test/turns.test.js 覆盖单贡双贡、配牌、A 两端、炸弹、主动过牌和昵称。Edge 运行 test/spatial.cjs，8 个尺寸均逐张点中 27 张，机位及旋转通过。RTX 5070 Ti Laptop 单次 60 帧旋转采样约 132.8 fps，130 calls，433422 triangles。test/turns.cjs 在 DT_URL 指向本地开发服务时，以服务端生成的三连对投影检查最后一张牌。修改前截图只用于比较单牌外观。
+
+node test/room-live.cjs 使用独立临时 SQLite 固定残局和真实 WebSocket，验证保存昵称、重连、弹幕不截获点击和连续三人自动过牌。原入口 973/967/969 ms，DT_CLIENT=1 的构建入口 964/964/973 ms，再设 DT_FLAT=1 的兼容视图 965/971/970 ms。页面和控制台无报错。用 DT_SHOTS 指定截图目录。
+
+Blender 5.2.6 回读 square.glb 共 26 个网格、143448 三角面、19958384 字节。双 UV、贴图、桌高和方形轮廓断言通过。pnpm run check、pnpm test 39/39、pnpm build、migration 三入口同桌和 phase5 通过。
+
+- Edge 原生入口固定牌局，圆桌改前与方桌各八种尺寸 × 27 张拾取通过，均为 14+13。拦截 GLB 模拟损坏后，简化场景另通过 216 次拾取。刷新保留桌型，三档画质与上下文恢复通过。[圆桌](square/before/w844.png)、[方桌横屏](square/w844.png)、[竖屏](square/w390.png)、[高机位](square/high.png)、[低机位](square/low.png)、[近景](square/near.png)。
+- RTX 5070 Ti Laptop，1080p 中档拖动 60 帧，圆桌改前平均间隔 5.55 ms、峰值 130 次绘制、433422 三角面，方桌 5.56 ms、129 次、440764 三角面。短测不代表持续性能。
+- 构建版内存房间 switch 测试，选中第六张后依次切方桌、圆桌、方桌，再切四次兼容与三维，27 个实体 ID 和已选牌保持。两次恢复各 61 个几何体、59 张纹理，无控制台错误。未部署。
+
 # 本机验收 · Phase 5 · 2026-12-31
 
 起点为 feature/walnut-table-glb 的 1703985，工作区干净。本轮使用 Windows、Node 24.22.3、pnpm 11.25.0、无头 Edge 和 RTX 5070 Ti Laptop GPU。仅连接 127.0.0.1，未部署。
